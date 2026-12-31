@@ -1,9 +1,10 @@
-import { getDefaultRecipe } from '../../domain/recipes'
+import oldSessions from '../../test/fixtures/sessions-before-recipes.json'
+import { getBuiltInRecipe, getDefaultRecipe } from '../../domain/recipes'
 import { READY } from '../../domain/timer'
 import { toDateTimeLocal } from '../brew/brewForm'
 import {
   SESSION_KEY, clearSession, loadSession, newSession, parseSession, saveSession, sessionDurationSec,
-  sessionToSaveValues, sessionToSetupValues, type AssistantSession, type SessionInput,
+  sessionTimeRange, sessionToSaveValues, sessionToSetupValues, type AssistantSession, type SessionInput,
 } from './session'
 
 const input: SessionInput = {
@@ -134,5 +135,49 @@ describe('แปลงเป็นค่าในฟอร์ม', () => {
   it('sessionDurationSec ปัดเป็นวินาทีเต็ม และนับตามนาฬิกาตอนกำลังเดิน', () => {
     const running: AssistantSession = { ...fresh(), timer: { status: 'running', startedAtMs: 10_000, offsetMs: 2_000 }, startedAtMs: 10_000 }
     expect(sessionDurationSec(running, 40_600)).toBe(33) // 2 + 30.6 = 32.6 → 33
+  })
+})
+
+describe('การชงที่ค้างอยู่จากแอปรุ่นก่อนมีหลายสูตร', () => {
+  // สร้างจากโค้ดรุ่นเก่าจริง — ห้ามแก้ให้เข้ากับโค้ดใหม่
+  it.each(Object.entries(oldSessions))('%s: อ่านได้และชงต่อได้ ไม่ถูกทิ้ง', (_name, old) => {
+    localStorage.setItem(SESSION_KEY, JSON.stringify(old))
+    const s = loadSession()
+    expect(s).toEqual(old)
+    expect(localStorage.getItem(SESSION_KEY)).not.toBeNull()
+  })
+
+  it('ไม่มีช่วงเวลาของสูตร → ใช้ช่วงของวิธีชงเหมือนเดิม', () => {
+    expect(sessionTimeRange(parseSession(oldSessions.espressoPaused)!)).toEqual([25, 30])
+    expect(sessionTimeRange(parseSession(oldSessions.v60Running)!)).toEqual([150, 210])
+  })
+})
+
+describe('เซสชันของสูตรที่เลือก', () => {
+  const recipe = getBuiltInRecipe('espresso-blooming')!
+  const make = () =>
+    newSession({ method: 'espresso', beanId: 'bean-1', recipeId: recipe.id, doseG: 18, waterG: 36, tempC: 97.5 }, recipe)
+
+  it('เก็บแรงดันและช่วงเวลา แล้วอ่านกลับได้เหมือนเดิม', () => {
+    saveSession(make())
+    expect(loadSession()).toEqual(make())
+    expect(sessionTimeRange(make())).toEqual([60, 70])
+  })
+
+  it('สูตรเย็น: น้ำแข็งตามไปถึงฟอร์มบันทึก', () => {
+    const s = newSession({ ...input, recipeId: 'v60-iced', waterG: 150, iceG: 100 }, getBuiltInRecipe('v60-iced')!)
+    expect(parseSession(JSON.parse(JSON.stringify(s)))).toEqual(s)
+    expect(sessionToSaveValues(s, 0)).toMatchObject({ iceG: '100', recipeId: 'v60-iced' })
+  })
+
+  it('ชื่อสูตรของผู้ใช้เก็บไว้ในเซสชัน ของแอปไม่เก็บ (แปลตามภาษา)', () => {
+    expect(make()).not.toHaveProperty('recipeName')
+    expect(newSession(input, { ...getDefaultRecipe('v60'), isDefault: false, name: 'ของฉัน' }).recipeName).toBe('ของฉัน')
+  })
+
+  it('แรงดันผิดรูปแบบ → ทิ้งทั้งเซสชัน', () => {
+    const s = JSON.parse(JSON.stringify(make()))
+    s.plan.steps[0].pressureBar = 'x'
+    expect(parseSession(s)).toBeUndefined()
   })
 })

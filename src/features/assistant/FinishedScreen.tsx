@@ -1,12 +1,12 @@
 import { useState } from 'react'
 import { Button } from '../../components/Button'
-import { formatRatio, ratio } from '../../domain/calc'
-import { METHOD_PROFILES } from '../../domain/methods'
+import { formatRatio, ratio, totalWaterG } from '../../domain/calc'
 import type { Bean } from '../../domain/types'
 import { useT } from '../../i18n/I18nProvider'
 import { formatDuration, formatGrams } from '../format'
 import { METHOD_LABEL } from '../labels'
-import { sessionDurationSec, type AssistantSession } from './session'
+import { brewRecipeName, timeRangeText } from '../recipe/recipeText'
+import { sessionDurationSec, sessionTimeRange, type AssistantSession } from './session'
 
 interface Props {
   session: AssistantSession
@@ -23,7 +23,7 @@ export function FinishedScreen({ session, bean, onSave, onReopen, onDiscard }: P
   const { input } = session
   const [confirmDiscard, setConfirmDiscard] = useState(false)
   const seconds = sessionDurationSec(session, 0)
-  const [lo, hi] = METHOD_PROFILES[input.method].timeRangeSec
+  const recipeName = session.recipeName ?? brewRecipeName(input, t)
 
   return (
     <section aria-label={t('assistant.finished')} className="space-y-4">
@@ -32,6 +32,7 @@ export function FinishedScreen({ session, bean, onSave, onReopen, onDiscard }: P
         <h2 className="mt-2 text-xl font-bold">{t('assistant.finished')}</h2>
         <p className="text-sm text-stone-600 dark:text-stone-400">
           {METHOD_LABEL[input.method]} · {bean ? bean.name : t('common.bean')}
+          {recipeName && ` · ${recipeName}`}
         </p>
       </header>
 
@@ -40,14 +41,15 @@ export function FinishedScreen({ session, bean, onSave, onReopen, onDiscard }: P
           <dt className="text-sm text-stone-600 dark:text-stone-400">{t('assistant.actualTime')}</dt>
           <dd className="text-4xl font-bold tabular-nums">{formatDuration(seconds)}</dd>
           <dd className="text-xs text-stone-500 dark:text-stone-400">
-            {t('assistant.target', { range: `${formatDuration(lo)}${hi !== lo ? `–${formatDuration(hi)}` : ''}` })}
+            {t('assistant.target', { range: timeRangeText(sessionTimeRange(session)) })}
           </dd>
         </div>
         <div className="rounded-2xl border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800">
           <dt className="text-sm text-stone-600 dark:text-stone-400">{t('assistant.ratioLabel')}</dt>
-          <dd className="text-4xl font-bold tabular-nums">{formatRatio(ratio(input.doseG, input.waterG))}</dd>
+          <dd className="text-4xl font-bold tabular-nums">{formatRatio(ratio(input.doseG, totalWaterG(input)))}</dd>
           <dd className="text-xs text-stone-500 dark:text-stone-400">
             {formatGrams(input.doseG)} g : {formatGrams(input.waterG)} g
+            {input.iceG !== undefined && t('assistant.iceShort', { g: formatGrams(input.iceG) })}
           </dd>
         </div>
       </dl>

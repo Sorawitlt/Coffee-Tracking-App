@@ -26,6 +26,11 @@ export const LOCALE: Record<Language, string> = { th: 'th-TH', en: 'en-GB' }
 
 const DICTS: Record<Language, Record<string, string>> = { th, en }
 
+/** มีข้อความของคีย์นี้ไหม — ใช้กับคีย์ที่ประกอบจากข้อมูล (เช่น `recipe.<id>.name`) */
+export function isMessageKey(key: string): key is MessageKey {
+  return Object.hasOwn(th, key)
+}
+
 export function isLanguage(value: unknown): value is Language {
   return value === 'th' || value === 'en'
 }

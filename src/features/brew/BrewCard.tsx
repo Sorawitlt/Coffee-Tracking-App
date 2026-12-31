@@ -1,22 +1,26 @@
 import { brewMetrics, formatRatio } from '../../domain/calc'
-import type { Bean, Brew } from '../../domain/types'
+import type { Bean, Brew, Recipe } from '../../domain/types'
 import { Button } from '../../components/Button'
 import { useI18n } from '../../i18n/I18nProvider'
 import { formatDateTime, formatDuration, formatGrams, formatMoney } from '../format'
 import { METHOD_LABEL } from '../labels'
+import { brewRecipeName } from '../recipe/recipeText'
 
 interface Props {
   brew: Brew
   /** ไม่พบ = เมล็ดถูกลบไปแล้ว */
   bean?: Bean
+  /** สูตรทั้งหมด — ใช้หาชื่อสูตรของผู้ใช้ */
+  recipes?: readonly Recipe[]
   onOpen: () => void
   onRepeat: () => void
 }
 
-export function BrewCard({ brew, bean, onOpen, onRepeat }: Props) {
+export function BrewCard({ brew, bean, recipes, onOpen, onRepeat }: Props) {
   const { t, locale } = useI18n()
   const beanName = bean?.name ?? t('common.deletedBean')
   const m = brewMetrics(brew, bean)
+  const recipeName = brewRecipeName(brew, t, recipes)
   const details = [
     brew.grindSetting !== undefined && t('brew.card.grind', { value: formatGrams(brew.grindSetting) }),
     brew.tempC !== undefined && `${formatGrams(brew.tempC)} °C`,
@@ -51,8 +55,9 @@ export function BrewCard({ brew, bean, onOpen, onRepeat }: Props) {
             {brew.isBest && <span className="ml-2 font-semibold text-amber-800 dark:text-amber-300">{t('brew.card.best')}</span>}
           </p>
         )}
+        {recipeName && <p className="mt-1 text-sm font-medium text-amber-800 dark:text-amber-300">{recipeName}</p>}
         <p className="mt-1 text-base tabular-nums">
-          {formatGrams(brew.doseG)} g : {formatGrams(brew.waterG)} g
+          {formatGrams(brew.doseG)} g : {formatGrams(brew.waterG)} g{brew.iceG !== undefined && t('assistant.iceShort', { g: formatGrams(brew.iceG) })}
           <span className="ml-2 font-semibold">{formatRatio(m.ratio)}</span>
         </p>
         {details.length > 0 && (

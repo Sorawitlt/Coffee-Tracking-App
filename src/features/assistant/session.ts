@@ -1,6 +1,7 @@
 import type { BrewPlan, PlanStep } from '../../domain/brewPlan'
 import { buildPlan } from '../../domain/brewPlan'
 import type { BrewDraft } from '../../domain/brewDraft'
+import { METHOD_PROFILES } from '../../domain/methods'
 import { READY, elapsedMs, type TimerState } from '../../domain/timer'
 import { METHODS, type Method, type Recipe, type StepAction } from '../../domain/types'
 import { numberToText } from '../formUtil'
@@ -27,6 +28,8 @@ export interface SessionInput {
   grindSetting?: number
   doseG: number
   waterG: number
+  /** น้ำแข็งในเหยือก (g) — เฉพาะสูตรเย็น */
+  iceG?: number
   tempC?: number
 }
 
@@ -34,13 +37,24 @@ export interface AssistantSession {
   version: typeof SESSION_VERSION
   input: SessionInput
   plan: BrewPlan
+  /** ชื่อสูตรของผู้ใช้ (สูตรของแอปหาชื่อจาก `recipeId` ตามภาษาที่เลือก) — เซสชันเก่าไม่มี */
+  recipeName?: string
   timer: TimerState
   /** เวลาที่กดเริ่มจับเวลาครั้งแรก (epoch ms) — ใช้เป็นเวลาที่ชงตอนบันทึก */
   startedAtMs?: number
 }
 
-export function newSession(input: SessionInput, recipe: Pick<Recipe, 'waterG' | 'steps' | 'totalTimeSec'>): AssistantSession {
-  return { version: SESSION_VERSION, input, plan: buildPlan(recipe, { waterG: input.waterG }), timer: READY }
+export function newSession(
+  input: SessionInput,
+  recipe: Pick<Recipe, 'waterG' | 'steps' | 'totalTimeSec' | 'timeRangeSec'> & Partial<Pick<Recipe, 'name' | 'isDefault'>>,
+): AssistantSession {
+  return {
+    version: SESSION_VERSION,
+    input,
+    plan: buildPlan(recipe, { waterG: input.waterG }),
+    ...(recipe.isDefault === false && recipe.name ? { recipeName: recipe.name } : {}),
+    timer: READY,
+  }
 }
 
 // ---------- เก็บ / อ่าน ----------
@@ -83,8 +97,11 @@ const isOptional = (v: unknown, check: (x: unknown) => boolean): boolean => v ==
 const isStr = (v: unknown): v is string => typeof v === 'string'
 
 const STEP_ACTIONS: readonly StepAction[] = [
-  'bloom', 'pour', 'stir', 'swirl', 'steep', 'press', 'extract', 'drawdown', 'heat', 'removeFromHeat', 'filter', 'custom',
+  'bloom', 'pour', 'stir', 'swirl', 'steep', 'press', 'preinfuse', 'soak', 'ramp', 'extract', 'decline', 'drawdown', 'heat', 'removeFromHeat', 'filter', 'custom',
 ]
+
+const isTimeRange = (v: unknown): v is readonly [number, number] =>
+  Array.isArray(v) && v.length === 2 && isNum(v[0]) && isNum(v[1]) && v[0] >= 0 && v[0] <= v[1]
 
 function parseStep(v: unknown, index: number): PlanStep | undefined {
   if (!isObject(v)) return undefined
@@ -95,6 +112,8 @@ function parseStep(v: unknown, index: number): PlanStep | undefined {
     isOptional(v.endSec, isNum) &&
     isOptional(v.targetWaterG, isNum) &&
     isOptional(v.pourG, isNum) &&
+    isOptional(v.pressureBar, isNum) &&
+    isOptional(v.pressureFromBar, isNum) &&
     isOptional(v.label, isStr)
   return ok ? (v as unknown as PlanStep) : undefined
 }
@@ -127,9 +146,11 @@ export function parseSession(value: unknown): AssistantSession | undefined {
     isStr(input.beanId) && input.beanId !== '' &&
     isPositive(input.doseG) && isPositive(input.waterG) &&
     isOptional(input.tempC, isNum) &&
+    isOptional(input.iceG, isPositive) &&
     isOptional(input.grindSetting, isNum) &&
     isOptional(input.recipeId, isStr) && isOptional(input.grinderId, isStr) && isOptional(input.brewerId, isStr)
   if (!inputOk || !isPositive(plan.totalTimeSec) || !Array.isArray(plan.steps)) return undefined
+  if (!isOptional(plan.timeRangeSec, isTimeRange) || !isOptional(value.recipeName, isStr)) return undefined
 
   const steps = plan.steps.map(parseStep)
   if (steps.some((s) => s === undefined)) return undefined
@@ -142,7 +163,12 @@ export function parseSession(value: unknown): AssistantSession | undefined {
   return {
     version: SESSION_VERSION,
     input: input as unknown as SessionInput,
-    plan: { totalTimeSec: plan.totalTimeSec, steps: steps as PlanStep[] },
+    plan: {
+      totalTimeSec: plan.totalTimeSec,
+      ...(plan.timeRangeSec === undefined ? {} : { timeRangeSec: plan.timeRangeSec as readonly [number, number] }),
+      steps: steps as PlanStep[],
+    },
+    ...(value.recipeName === undefined ? {} : { recipeName: value.recipeName as string }),
     timer,
     ...(value.startedAtMs === undefined ? {} : { startedAtMs: value.startedAtMs as number }),
   }
@@ -154,6 +180,7 @@ const toDraft = (input: SessionInput): BrewDraft => ({
   method: input.method,
   doseG: input.doseG,
   waterG: input.waterG,
+  iceG: input.iceG,
   tempC: input.tempC,
   grindSetting: input.grindSetting,
   grinderId: input.grinderId,
@@ -164,6 +191,11 @@ const toDraft = (input: SessionInput): BrewDraft => ({
 /** ค่าในฟอร์มตั้งค่าก่อนชง — ใช้ตอนกด "แก้ไขค่า" ย้อนกลับจากหน้าพร้อมชง */
 export function sessionToSetupValues(session: AssistantSession, at: Date = new Date()): BrewFormValues {
   return draftToForm(toDraft(session.input), session.input.beanId, at)
+}
+
+/** ช่วงเวลาเป้าหมาย — เซสชันเก่าที่ไม่มีช่วงของสูตรใช้ช่วงของวิธีชง */
+export function sessionTimeRange(session: AssistantSession): readonly [number, number] {
+  return session.plan.timeRangeSec ?? METHOD_PROFILES[session.input.method].timeRangeSec
 }
 
 /** เวลาที่ชงจริงเป็นวินาทีเต็ม (ไม่มี = 0) */

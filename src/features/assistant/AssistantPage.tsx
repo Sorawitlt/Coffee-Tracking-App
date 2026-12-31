@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { getBean, getRecipe, useLive, type BrewInput } from '../../db'
-import { getDefaultRecipe } from '../../domain/recipes'
+import { getDefaultRecipe, recipeTimeRange } from '../../domain/recipes'
 import { reopenTimer } from '../../domain/timer'
 import type { MessageKey } from '../../i18n'
 import { useT } from '../../i18n/I18nProvider'
@@ -89,9 +89,10 @@ export default function AssistantPage({ active = true, onGoToBeans }: Props) {
           grindSetting: input.grindSetting,
           doseG: input.doseG,
           waterG: input.waterG,
+          iceG: input.iceG,
           tempC: input.tempC,
         },
-        recipe,
+        { ...recipe, timeRangeSec: recipeTimeRange(recipe) },
       ),
     )
   }

@@ -1,0 +1,85 @@
+{
+  "v60Running": {
+    "version": 1,
+    "input": {
+      "method": "v60",
+      "beanId": "2feb908e-62de-416e-91fa-d3e540b0edf2",
+      "recipeId": "default-v60",
+      "grinderId": "dd3f9d04-e66e-4bc9-b063-b0c73a98095d",
+      "grindSetting": 20,
+      "doseG": 15,
+      "waterG": 240,
+      "tempC": 94
+    },
+    "plan": {
+      "totalTimeSec": 180,
+      "steps": [
+        {
+          "index": 0,
+          "action": "bloom",
+          "startSec": 0,
+          "endSec": 45,
+          "targetWaterG": 45,
+          "pourG": 45
+        },
+        {
+          "index": 1,
+          "action": "pour",
+          "startSec": 45,
+          "endSec": 75,
+          "targetWaterG": 150,
+          "pourG": 105
+        },
+        {
+          "index": 2,
+          "action": "pour",
+          "startSec": 75,
+          "endSec": 105,
+          "targetWaterG": 240,
+          "pourG": 90
+        },
+        {
+          "index": 3,
+          "action": "drawdown",
+          "startSec": 105,
+          "endSec": 180
+        }
+      ]
+    },
+    "timer": {
+      "status": "running",
+      "startedAtMs": 1794531600000,
+      "offsetMs": 0
+    },
+    "startedAtMs": 1794531600000
+  },
+  "espressoPaused": {
+    "version": 1,
+    "input": {
+      "method": "espresso",
+      "beanId": "2feb908e-62de-416e-91fa-d3e540b0edf2",
+      "recipeId": "default-espresso",
+      "doseG": 18,
+      "waterG": 36,
+      "tempC": 93
+    },
+    "plan": {
+      "totalTimeSec": 28,
+      "steps": [
+        {
+          "index": 0,
+          "action": "extract",
+          "startSec": 0,
+          "endSec": 28,
+          "targetWaterG": 36,
+          "pourG": 36
+        }
+      ]
+    },
+    "timer": {
+      "status": "paused",
+      "elapsedMs": 12000
+    },
+    "startedAtMs": 1794531600000
+  }
+}

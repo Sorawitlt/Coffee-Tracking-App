@@ -22,6 +22,8 @@ export interface BrewFilter {
 export interface SearchLabels {
   method?: (method: Method) => string
   flavorTag?: (code: string) => string
+  /** ชื่อสูตรของการชง (สูตรตั้งต้นของวิธี = undefined) */
+  recipe?: (brew: Brew) => string | undefined
 }
 
 const normalize = (s: string) => s.toLocaleLowerCase('th-TH').trim()
@@ -30,7 +32,7 @@ const normalize = (s: string) => s.toLocaleLowerCase('th-TH').trim()
 export function brewSearchText(brew: Brew, bean?: Bean, labels: SearchLabels = {}): string {
   const parts = [
     bean?.name, bean?.roaster, bean?.origin, bean?.variety,
-    brew.method, labels.method?.(brew.method),
+    brew.method, labels.method?.(brew.method), labels.recipe?.(brew),
     brew.notes,
     ...brew.flavorTags,
     ...brew.flavorTags.map((t) => labels.flavorTag?.(t)),

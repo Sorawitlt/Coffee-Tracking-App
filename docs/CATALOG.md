@@ -3,7 +3,7 @@
 > ⚙️ ไฟล์นี้**สร้างอัตโนมัติ**จาก `src/domain/catalog/` — ห้ามแก้มือ · Generated file, do not edit by hand.
 > อัปเดต: `UPDATE_CATALOG_DOC=1 npx vitest run src/domain/catalog` (ถ้าไม่อัปเดต `npm test` จะไม่ผ่าน)
 
-ตรวจสอบล่าสุด · Last verified: **2026-11-09** · อุปกรณ์ 42 รุ่น · สายพันธุ์ 16 · แหล่งปลูก 31
+ตรวจสอบล่าสุด · Last verified: **2026-12-31** · อุปกรณ์ 43 รุ่น · สายพันธุ์ 16 · แหล่งปลูก 31
 
 ## หลักการความถูกต้อง · Accuracy rules
 
@@ -16,7 +16,7 @@
 
 | ชนิดแหล่งอ้างอิง · Source kind | จำนวนการอ้างอิง · Citations |
 |---|---|
-| ผู้ผลิต / Manufacturer | 71 |
+| ผู้ผลิต / Manufacturer | 72 |
 | หน่วยงาน / Institution | 50 |
 | ร้านค้า / Retailer | 0 |
 | ชุมชนผู้ใช้ / Community | 2 |
@@ -28,21 +28,21 @@
 | รุ่น · Model | สเปก · Specs | สเกลในแอป · App scale | ผู้ผลิตแนะนำ · Maker guide | อ้างอิง · Sources |
 |---|---|---|---|---|
 | **DF Grinders DF64 Gen 2**<br><sub>`df-grinders-df64-gen-2`</sub> | electric · flat 64 mm burr · stepless · notes: findTrueZero, scaleFromCommunity, steplessLogStep | 0–90 (step 0.5) | — | [1](https://dfgrinders.com/products/df64-coffee-grinder) manufacturer<br>[2](https://www.turingrinders.com/products/turin-df64-gen-2-single-dose-coffee-grinder-1) manufacturer<br>[3](https://dfgrinders.com/pages/faq) manufacturer<br>[4](https://www.turingrinders.com/blogs/news/troubleshooting-guide-for-the-turin-df54-df64-gen-2-and-df83-gen-2) manufacturer<br>[5](https://completehomebarista.com/guides/df64-grind-settings/) community<br>[6](https://www.home-barista.com/grinders/my-new-df64-gen-2-t92795.html) community |
-| **Niche Zero**<br><sub>`niche-zero`</sub> | electric · conical 63 mm burr · stepless · notes: findTrueZero, steplessLogStep | 0–50 (step 0.5) | espresso: 10–20<br>v60/kalita/chemex: 35–50 | [1](https://www.nichecoffee.co.uk/products/niche-zero) manufacturer<br>[2](https://www.nichecoffee.co.uk/blogs/exploring-coffee/how-to-dial-in-your-niche-zero) manufacturer<br>[3](https://www.nichecoffee.co.uk/blogs/exploring-coffee/how-to-calibrate-your-grinder-for-optimum-performance) manufacturer |
+| **Niche Zero**<br><sub>`niche-zero`</sub> | electric · conical 63 mm burr · stepless · notes: findTrueZero, steplessLogStep | 0–50 (step 0.5) | espresso: 10–20<br>v60/kalita/flatBottom/chemex: 35–50 | [1](https://www.nichecoffee.co.uk/products/niche-zero) manufacturer<br>[2](https://www.nichecoffee.co.uk/blogs/exploring-coffee/how-to-dial-in-your-niche-zero) manufacturer<br>[3](https://www.nichecoffee.co.uk/blogs/exploring-coffee/how-to-calibrate-your-grinder-for-optimum-performance) manufacturer |
 | **Fellow Ode Brew Grinder Gen 2**<br><sub>`fellow-ode-gen-2`</sub> | electric · flat 64 mm burr · stepped · 31 settings · notes: notForEspresso | — | — | [1](https://fellowproducts.com/products/ode-brew-grinder-gen-2) manufacturer<br>[2](https://help.fellowproducts.com/hc/en-us/articles/10034591975195-What-are-the-differences-between-Ode-Brew-Grinder-and-Ode-Brew-Grinder-Gen-2) manufacturer<br>[3](https://fellowproducts.com/pages/compare-grinders) manufacturer |
 | **Fellow Opus Conical Burr Grinder**<br><sub>`fellow-opus`</sub> | electric · conical 40 mm burr · stepped · 41 settings | 1–11 (step 0.25) | — | [1](https://fellowproducts.com/products/opus-coffee-grinder) manufacturer<br>[2](https://help.fellowproducts.com/hc/en-us/articles/12697790417947-What-does-the-in-41-adjustable-settings-mean) manufacturer |
-| **Baratza Encore ESP**<br><sub>`baratza-encore-esp`</sub> | electric · conical 40 mm burr · stepped · 40 settings | 1–40 (step 1) | espresso: 1–20<br>v60/kalita/chemex/aeropress/frenchPress: 21–40 | [1](https://www.baratza.com/en-us/product/encoretm-esp-zcg495) manufacturer |
+| **Baratza Encore ESP**<br><sub>`baratza-encore-esp`</sub> | electric · conical 40 mm burr · stepped · 40 settings | 1–40 (step 1) | espresso: 1–20<br>v60/kalita/flatBottom/chemex/aeropress/frenchPress: 21–40 | [1](https://www.baratza.com/en-us/product/encoretm-esp-zcg495) manufacturer |
 | **Baratza Encore**<br><sub>`baratza-encore`</sub> | electric · conical 40 mm burr · stepped · 40 settings | 1–40 (step 1) | — | [1](https://www.baratza.com/en-us/product/encore-zcg485) manufacturer |
 | **Breville the Smart Grinder Pro**<br><sub>`breville-smart-grinder-pro`</sub> | electric · conical burr · stepped · 60 settings | 1–60 (step 1) | espresso: 1–30 | [1](https://www.breville.com/en-us/product/bcg820) manufacturer<br>[2](https://assets.breville.com/BCG820/BCG820_USCM_IB_L26_LR.pdf) manufacturer |
 | **Eureka Mignon Specialità**<br><sub>`eureka-mignon-specialita`</sub> | electric · flat 55 mm burr · stepless | — | — | [1](https://www.eureka.co.it/en/products/eureka+1920/prosumer+grinders/silent+range/20/) manufacturer |
-| **Comandante C40 MK4 Nitro Blade**<br><sub>`comandante-c40-mk4`</sub> | manual · stepped · notes: scaleMaxCoversGuide | 0–40 (step 1) | espresso: 7–13<br>moka: 14–20<br>v60/kalita/chemex: 18–35<br>frenchPress: 25–35 | [1](https://comandantegrinder.com/products/c40-mk4-nitro-blade-black) manufacturer<br>[2](https://comandantegrinder.com/pages/faq) manufacturer |
+| **Comandante C40 MK4 Nitro Blade**<br><sub>`comandante-c40-mk4`</sub> | manual · stepped · notes: scaleMaxCoversGuide | 0–40 (step 1) | espresso: 7–13<br>moka: 14–20<br>v60/kalita/flatBottom/chemex: 18–35<br>frenchPress: 25–35 | [1](https://comandantegrinder.com/products/c40-mk4-nitro-blade-black) manufacturer<br>[2](https://comandantegrinder.com/pages/faq) manufacturer |
 | **1Zpresso K-Ultra**<br><sub>`1zpresso-k-ultra`</sub> | manual · conical 48 mm burr · stepped · 100 clicks/rotation · 20 µm/click · notes: countClicks | — | — | [1](https://1zpresso.coffee/k-ultra/) manufacturer<br>[2](https://1zpresso.coffee/manual-kultra-en/) manufacturer<br>[3](https://1zpresso.coffee/the-guide-to-coffee-processing-methods/) manufacturer |
 | **1Zpresso J-Ultra**<br><sub>`1zpresso-j-ultra`</sub> | manual · 48 mm burr · stepped · 100 clicks/rotation · 8 µm/click · notes: countClicks | — | — | [1](https://1zpresso.coffee/j-ultra/) manufacturer<br>[2](https://1zpresso.coffee/product/jultra/) manufacturer<br>[3](https://1zpresso.coffee/grinder/) manufacturer |
 | **1Zpresso ZP6 Special**<br><sub>`1zpresso-zp6-special`</sub> | manual · 48 mm burr · stepped · 90 clicks/rotation · 22 µm/click · notes: countClicks | — | — | [1](https://1zpresso.coffee/product/zp6-special/) manufacturer<br>[2](https://1zpresso.coffee/manual-k-en/) manufacturer |
 | **KINGrinder K6**<br><sub>`kingrinder-k6`</sub> | manual · 48 mm burr · stepped · 60 clicks/rotation · 16 µm/click · notes: countClicks | — | — | [1](https://www.kingrinder.com/store/products/k6) manufacturer<br>[2](https://www.kingrinder.com/blog/comp-k4-k6) manufacturer |
 | **TIMEMORE Chestnut C3S**<br><sub>`timemore-chestnut-c3s`</sub> | manual · conical 38 mm burr · stepped · notes: countClicks | — | — | [1](https://www.timemore.com/products/c3-series) manufacturer |
 
-### อุปกรณ์ชง & เครื่อง Espresso · Brewers & espresso (19)
+### อุปกรณ์ชง & เครื่อง Espresso · Brewers & espresso (20)
 
 | รุ่น · Model | สเปก · Specs | สเกลในแอป · App scale | ผู้ผลิตแนะนำ · Maker guide | อ้างอิง · Sources |
 |---|---|---|---|---|
@@ -50,6 +50,7 @@
 | **Hario V60 Switch Ceramic Dripper 02**<br><sub>`hario-v60-switch-02`</sub> | methods: v60 · output 200 ml | — | — | [1](https://www.hario-usa.com/products/ssdc-200-w) manufacturer |
 | **Kalita Wave 185 Stainless Steel Dripper**<br><sub>`kalita-wave-185-stainless`</sub> | methods: kalita · 2–4 cups | — | — | [1](https://kalitausa.com/products/kalita-wave-185-stainless-steel-coffee-dripper) manufacturer |
 | **Kalita Wave 185 Glass Dripper**<br><sub>`kalita-wave-185-glass`</sub> | methods: kalita · 2–4 cups | — | — | [1](https://kalitausa.com/products/kalita-wave-185-glass-dripper) manufacturer |
+| **TIMEMORE Crystal Eye B75 Dripper**<br><sub>`timemore-b75-crystal-eye`</sub> | methods: flatBottom | — | — | [1](https://timemore.com/products/timemore-crystal-eye-b75-dripper-pctg) manufacturer |
 | **Chemex Classic 6-Cup**<br><sub>`chemex-classic-6-cup`</sub> | methods: chemex · capacity 30 oz | — | — | [1](https://chemexcoffeemaker.com/products/six-cup-classic-chemex) manufacturer |
 | **AeroPress Original**<br><sub>`aeropress-original`</sub> | methods: aeropress · capacity 10 oz · 1–2 cups | — | — | [1](https://aeropress.com/pages/compare-aeropress) manufacturer |
 | **AeroPress Go**<br><sub>`aeropress-go`</sub> | methods: aeropress · capacity 8 oz · 1 cups | — | — | [1](https://aeropress.com/products/aeropress-go-travel-coffee-press) manufacturer<br>[2](https://aeropress.com/pages/compare-aeropress) manufacturer |

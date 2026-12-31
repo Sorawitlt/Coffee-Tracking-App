@@ -14,7 +14,7 @@ const VERIFIED = '2026-11-09'
 
 const s = (kind: SourceKind, title: string, url: string): CatalogSource => ({ kind, title, url })
 
-const FILTER_METHODS = ['v60', 'kalita', 'chemex', 'aeropress', 'frenchPress'] as const
+const FILTER_METHODS = ['v60', 'kalita', 'flatBottom', 'chemex', 'aeropress', 'frenchPress'] as const
 
 export const GEAR_MODELS: readonly GearModel[] = [
   // ======================= เครื่องบดไฟฟ้า =======================
@@ -47,7 +47,7 @@ export const GEAR_MODELS: readonly GearModel[] = [
     grindScale: { min: 0, max: 50, step: 0.5 },
     grindGuide: [
       { methods: ['espresso'], min: 10, max: 20 },
-      { methods: ['v60', 'kalita', 'chemex'], min: 35, max: 50 },
+      { methods: ['v60', 'kalita', 'flatBottom', 'chemex'], min: 35, max: 50 },
     ],
     notes: ['findTrueZero', 'steplessLogStep'],
     sources: [
@@ -148,7 +148,7 @@ export const GEAR_MODELS: readonly GearModel[] = [
     grindGuide: [
       { methods: ['espresso'], min: 7, max: 13 },
       { methods: ['moka'], min: 14, max: 20 },
-      { methods: ['v60', 'kalita', 'chemex'], min: 18, max: 35 },
+      { methods: ['v60', 'kalita', 'flatBottom', 'chemex'], min: 18, max: 35 },
       { methods: ['frenchPress'], min: 25, max: 35 },
     ],
     notes: ['scaleMaxCoversGuide'],
@@ -270,6 +270,16 @@ export const GEAR_MODELS: readonly GearModel[] = [
     specs: { methods: ['kalita'], cups: { min: 2, max: 4 } },
     sources: [s('manufacturer', 'Kalita USA — Wave 185 Glass Dripper', 'https://kalitausa.com/products/kalita-wave-185-glass-dripper')],
     verifiedAt: VERIFIED,
+  },
+  {
+    id: 'timemore-b75-crystal-eye',
+    type: 'brewer',
+    brand: 'TIMEMORE',
+    model: 'Crystal Eye B75 Dripper',
+    aliases: ['B75', 'Timemore B75', 'Crystal Eye B75'],
+    specs: { methods: ['flatBottom'] },
+    sources: [s('manufacturer', 'Timemore — Crystal Eye B75 Dripper (PCTG)', 'https://timemore.com/products/timemore-crystal-eye-b75-dripper-pctg')],
+    verifiedAt: '2026-12-31',
   },
   {
     id: 'chemex-classic-6-cup',

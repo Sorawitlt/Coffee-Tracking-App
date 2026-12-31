@@ -124,10 +124,10 @@ describe('gearToCsv', () => {
     expect(out[2]).toMatchObject({ type: 'brewer', brand: 'Flair Espresso', model: '' })
   })
 
-  it('ไฟล์การชงมีรหัสอุปกรณ์ต่อท้าย (join กับไฟล์อุปกรณ์ได้)', () => {
-    const csv = brewsToCsv([brew({ grinderId: 'g-1', brewerId: 'g-3' })], [bean], [grinder])
+  it('ไฟล์การชงมีรหัสอุปกรณ์ สูตร และน้ำแข็งต่อท้าย (คอลัมน์เดิมไม่เลื่อน)', () => {
+    const csv = brewsToCsv([brew({ grinderId: 'g-1', brewerId: 'g-3', recipeId: 'v60-iced', iceG: 100 })], [bean], [grinder])
     const head = csv.replace('\uFEFF', '').trim().split('\r\n')[0].split(',')
-    expect(head.slice(-2)).toEqual(['grinder_id', 'brewer_id'])
-    expect(rows(csv)[0]).toMatchObject({ grinder_id: 'g-1', brewer_id: 'g-3' })
+    expect(head.slice(-4)).toEqual(['grinder_id', 'brewer_id', 'recipe_id', 'ice_g'])
+    expect(rows(csv)[0]).toMatchObject({ grinder_id: 'g-1', brewer_id: 'g-3', recipe_id: 'v60-iced', ice_g: '100' })
   })
 })

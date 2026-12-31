@@ -1,9 +1,9 @@
 import {
-  RATIO_PRESETS, TICK_LEAD_SEC, buildPlan, cuesBetween, planCues, scaleSteps, secondsLeftInStep, secondsUntilNextStep,
-  stepIndexAt, strongestCue,
+  RATIO_PRESETS, TICK_LEAD_SEC, buildPlan, cuesBetween, planCues, pressureAt, pressureSegments, ratioPresets, scaleSteps,
+  secondsLeftInStep, secondsUntilNextStep, stepIndexAt, strongestCue,
 } from './brewPlan'
 import { ratio } from './calc'
-import { getDefaultRecipe } from './recipes'
+import { getBuiltInRecipe, getDefaultRecipe } from './recipes'
 import { METHODS, type Method, type RecipeStep } from './types'
 
 const planOf = (method: Method, waterG = getDefaultRecipe(method).waterG) =>
@@ -75,7 +75,7 @@ describe('buildPlan', () => {
 
   it('Espresso: ขั้นเดียว เป้า = น้ำหนักช็อต และจบที่เวลาเป้าหมาย', () => {
     expect(planOf('espresso').steps).toEqual([
-      { index: 0, action: 'extract', startSec: 0, endSec: 28, targetWaterG: 36, pourG: 36 },
+      { index: 0, action: 'extract', startSec: 0, endSec: 28, targetWaterG: 36, pourG: 36, pressureBar: 9 },
     ])
     expect(planOf('espresso', 40).steps[0].targetWaterG).toBe(40)
   })
@@ -235,5 +235,49 @@ describe('อัตราส่วนลัด', () => {
       const r = ratio(recipe.doseG, recipe.waterG)!
       expect(presets.some((p) => Math.abs(p - r) <= 0.25)).toBe(true)
     }
+  })
+})
+
+describe('แรงดันของ Espresso', () => {
+  const plan = (id: string) => {
+    const r = getBuiltInRecipe(id)!
+    return buildPlan(r, { waterG: r.waterG })
+  }
+
+  it('pressureAt: คงที่ในช่วงถือ และไล่ตามเส้นในช่วงผ่อนแรง', () => {
+    const lever = plan('espresso-lever')
+    expect(pressureAt(lever, 5)).toBe(3)
+    expect(pressureAt(lever, 15)).toBe(9)
+    expect(pressureAt(lever, 30)).toBe(7.9)
+    expect(pressureAt(lever, 40)).toBe(6.8)
+    expect(pressureAt(lever, 60)).toBe(6.8)
+  })
+
+  it('Blooming: ช่วงหยุดดันไม่มีแรงดัน และเส้นกราฟขาดเป็น 2 ช่วง', () => {
+    const bloom = plan('espresso-blooming')
+    expect(pressureAt(bloom, 20)).toBeUndefined()
+    expect(pressureSegments(bloom.steps)).toEqual([
+      [{ sec: 0, bar: 4 }, { sec: 10, bar: 4 }],
+      [{ sec: 40, bar: 0 }, { sec: 45, bar: 8 }, { sec: 45, bar: 8 }, { sec: 65, bar: 6 }],
+    ])
+  })
+
+  it('ดริปไม่มีกราฟแรงดัน', () => {
+    expect(pressureSegments(plan('v60-pulse').steps)).toEqual([])
+    expect(pressureAt(plan('v60-pulse'), 10)).toBeUndefined()
+  })
+
+  it('แผนมีช่วงเวลาของสูตรติดไปด้วย', () => {
+    expect(plan('espresso-turbo').timeRangeSec).toEqual([10, 20])
+  })
+})
+
+describe('ratioPresets', () => {
+  it('สูตรตั้งต้นใช้ชุดเดิม สูตรที่ต่างออกไปได้ปุ่มของตัวเอง', () => {
+    for (const method of METHODS) expect(ratioPresets(getDefaultRecipe(method))).toEqual(RATIO_PRESETS[method])
+    expect(ratioPresets(getBuiltInRecipe('espresso-allonge')!)).toEqual([1.5, 2, 2.5, 3, 5])
+    expect(ratioPresets(getBuiltInRecipe('espresso-lever')!)).toEqual(RATIO_PRESETS.espresso)
+    // สูตรเย็นนับน้ำแข็ง: (150 + 100) ÷ 16
+    expect(ratioPresets(getBuiltInRecipe('v60-iced')!)).toContain(15.6)
   })
 })

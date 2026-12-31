@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import {
-  addBrew, deleteBrew, getSettings, listBeans, listBrews, listGear, updateBrew, useLive, type BrewInput,
+  addBrew, deleteBrew, getSettings, listBeans, listBrews, listGear, listRecipes, updateBrew, useLive, type BrewInput,
 } from '../../db'
 import { Button } from '../../components/Button'
 import { NumberStepper } from '../../components/NumberStepper'
@@ -9,18 +9,21 @@ import {
   buildDraft, changedVariables, dialInChangeCount, draftFromBrew, findReferenceBrew, pickDefaultBeanId,
   pickDefaultMethod, type DraftSource,
 } from '../../domain/brewDraft'
-import { RATIO_PRESETS } from '../../domain/brewPlan'
-import { beverageG, daysOffRoast, formatRatio, freshness, ratio, waterForDose } from '../../domain/calc'
+import { ratioPresets } from '../../domain/brewPlan'
+import { beverageG, daysOffRoast, formatRatio, freshness, ratio, roundTo, waterForDose } from '../../domain/calc'
 import { grindGuideFor, getGearModel } from '../../domain/catalog'
 import { adviceToStore } from '../../domain/dialIn'
 import { snapToStep } from '../../domain/inventory'
 import { METHOD_PROFILES } from '../../domain/methods'
-import { METHODS, type Bean, type Brew, type Gear, type Method } from '../../domain/types'
+import { defaultRecipeId, isDefaultRecipeId, recipeIdOf, recipeTimeRange, resolveRecipe } from '../../domain/recipes'
+import { METHODS, type Bean, type Brew, type Gear, type Method, type Recipe } from '../../domain/types'
 import type { MessageKey } from '../../i18n'
 import { useI18n } from '../../i18n/I18nProvider'
 import { numberToText, parseNumber } from '../formUtil'
 import { formatDateTime, formatDuration, formatGrams } from '../format'
 import { METHOD_LABEL } from '../labels'
+import { RecipeCard } from '../recipe/RecipeCard'
+import { recipeName, timeRangeText } from '../recipe/recipeText'
 import {
   brewToForm, draftToForm, formToDialValues, toDateTimeLocal, validateBrewForm, type BrewFormErrors, type BrewFormValues,
 } from './brewForm'
@@ -67,15 +70,17 @@ export function BrewForm(props: BrewFormProps) {
   const beans = useLive(() => listBeans({ includeArchived: true }))
   const gear = useLive(() => listGear())
   const brews = useLive(() => listBrews())
+  const recipes = useLive(() => listRecipes())
   const settings = useLive(() => getSettings())
-  if (!beans || !gear || !brews || !settings) return null
-  return <BrewFormInner {...props} beans={beans} gear={gear} brews={brews} defaultMethod={settings.defaultMethod} />
+  if (!beans || !gear || !brews || !recipes || !settings) return null
+  return <BrewFormInner {...props} beans={beans} gear={gear} brews={brews} recipes={recipes} defaultMethod={settings.defaultMethod} />
 }
 
 interface InnerProps extends BrewFormProps {
   beans: Bean[]
   gear: Gear[]
   brews: Brew[]
+  recipes: Recipe[]
   defaultMethod: Method
 }
 
@@ -96,7 +101,7 @@ function stepsFor(method: Method) {
 
 const withUnit = (v: number | undefined, unit: string) => (v === undefined ? '—' : `${formatGrams(v)}${unit}`)
 
-function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, beans, gear, brews, defaultMethod }: InnerProps) {
+function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, beans, gear, brews, recipes, defaultMethod }: InnerProps) {
   const { t, locale } = useI18n()
   const activeBeans = beans.filter((b) => !b.archived)
   const grinders = gear.filter((g) => g.type === 'grinder')
@@ -107,7 +112,7 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
     if (mode === 'edit' && brew) {
       return {
         values: brewToForm(brew),
-        reference: findReferenceBrew(brews, { beanId: brew.beanId, method: brew.method, before: brew }),
+        reference: findReferenceBrew(brews, { beanId: brew.beanId, method: brew.method, recipeId: recipeIdOf(brew), before: brew }),
         source: undefined as DraftSource | undefined,
       }
     }
@@ -116,7 +121,11 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
     }
     const method = prefill?.values.method ?? pickDefaultMethod(brews, defaultMethod)
     const beanId = prefill?.values.beanId ?? pickDefaultBeanId(activeBeans, brews) ?? ''
-    const r = buildDraft({ method, beanId: beanId || undefined, brews })
+    // ค่าที่กรอกไว้แล้ว (จากผู้ช่วยชง) ต้องเทียบกับการชงสูตรเดียวกันเท่านั้น
+    const r = buildDraft({
+      method, beanId: beanId || undefined, brews,
+      ...(prefill ? { recipe: resolveRecipe(recipes, method, prefill.values.recipeId || undefined), onlyRecipe: true } : {}),
+    })
     return {
       values: prefill?.values ?? draftToForm(r.draft, beanId, new Date()),
       reference: r.reference,
@@ -127,6 +136,8 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
   const [values, setValues] = useState<BrewFormValues>(init.values)
   const [reference, setReference] = useState<Brew | undefined>(init.reference)
   const [source, setSource] = useState<DraftSource | undefined>(init.source)
+  /** ผู้ใช้เลือกสูตรเองแล้ว → เปลี่ยนเมล็ดก็คงสูตรเดิมไว้ */
+  const [recipePicked, setRecipePicked] = useState(prefill !== undefined || mode === 'repeat')
   const [errors, setErrors] = useState<BrewFormErrors>({})
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -140,9 +151,12 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
     if (errors[key]) setErrors((e) => ({ ...e, [key]: undefined }))
   }
 
-  /** เปลี่ยนวิธีชง/เมล็ด (ชงใหม่-ชงซ้ำ) → เติมค่าตั้งใหม่จากประวัติที่ตรงกัน; เวลา/ผลวัดที่กรอกไว้คงเดิม */
-  function refill(method: Method, beanId: string) {
-    const r = buildDraft({ method, beanId: beanId || undefined, brews })
+  /**
+   * เปลี่ยนวิธีชง/เมล็ด/สูตร (ชงใหม่-ชงซ้ำ) → เติมค่าตั้งใหม่จากประวัติที่ตรงกัน; เวลา/ผลวัดที่กรอกไว้คงเดิม
+   * ส่ง `recipe` = ผู้ใช้เลือกสูตรนี้เอง → ใช้เฉพาะประวัติของสูตรนี้ ไม่เคยชงใช้ค่าจากสูตร
+   */
+  function refill(method: Method, beanId: string, recipe?: Recipe) {
+    const r = buildDraft({ method, beanId: beanId || undefined, brews, recipe, onlyRecipe: recipe !== undefined })
     setReference(r.reference)
     setSource(r.source)
     setErrors({})
@@ -157,11 +171,27 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
 
   // ฟอร์มบันทึกผลจากผู้ช่วยชง (new + prefill) ห้ามเติมค่าทับ — ค่าที่ชงจริงต้องคงไว้
   const canRefill = mode !== 'edit' && !(mode === 'new' && prefill)
-  const onMethod = (method: Method) => (canRefill ? refill(method, values.beanId) : set('method', method))
-  const onBean = (beanId: string) => (canRefill ? refill(values.method, beanId) : set('beanId', beanId))
+  const recipe = resolveRecipe(recipes, values.method, values.recipeId || undefined)
+  const onMethod = (method: Method) => {
+    setRecipePicked(false)
+    if (canRefill) refill(method, values.beanId)
+    // สูตรเดิมเป็นของวิธีเดิม ใช้กับวิธีใหม่ไม่ได้
+    else setValues((v) => ({ ...v, method, recipeId: defaultRecipeId(method) }))
+  }
+  const onBean = (beanId: string) =>
+    canRefill ? refill(values.method, beanId, recipePicked ? recipe : undefined) : set('beanId', beanId)
+  const onRecipe = (recipeId: string) => {
+    setRecipePicked(true)
+    if (canRefill) refill(values.method, values.beanId, resolveRecipe(recipes, values.method, recipeId))
+    else set('recipeId', recipeId)
+  }
+  const recipeOptions = recipes.filter((r) => r.method === values.method)
+  const ownRecipes = recipeOptions.filter((r) => !r.isDefault)
+  const recipeOption = (r: Recipe) => <option key={r.id} value={r.id}>{recipeName(r, t)}</option>
 
   const bean = beans.find((b) => b.id === values.beanId)
   const profile = METHOD_PROFILES[values.method]
+  const timeRange = recipeTimeRange(recipe)
   const step = stepsFor(values.method)
   const grinder = grinders.find((g) => g.id === values.grinderId)
   const scale = grinder?.grindScale
@@ -178,8 +208,21 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
   const water = parseNumber(values.waterG)
   const doseOk = dose !== undefined && dose > 0
   const waterOk = water !== undefined && water > 0
-  const r = doseOk && waterOk ? ratio(dose, water) : undefined
-  const bev = doseOk && waterOk ? beverageG({ method: values.method, doseG: dose, waterG: water, yieldG: parseNumber(values.yieldG) }) : undefined
+  // สูตรเย็น: อัตราส่วนนับน้ำแข็งด้วย เพราะละลายลงไปในแก้ว
+  const iceValue = parseNumber(values.iceG)
+  const ice = iceValue !== undefined && iceValue > 0 ? iceValue : 0
+  const showIce = recipe.iceG !== undefined || values.iceG !== ''
+  const r = doseOk && waterOk ? ratio(dose, water + ice) : undefined
+  const bev = doseOk && waterOk ? beverageG({ method: values.method, doseG: dose, waterG: water, iceG: ice || undefined, yieldG: parseNumber(values.yieldG) }) : undefined
+  /** ตั้งน้ำตามอัตราส่วน — สูตรเย็นแบ่งน้ำทั้งหมดเป็นน้ำร้อน/น้ำแข็งตามสัดส่วนเดิม */
+  function applyRatio(x: number) {
+    if (dose === undefined) return
+    const total = waterForDose(dose, x)
+    const share = ice > 0 && waterOk ? ice / (water + ice) : 0
+    const nextIce = Math.round(total * share)
+    set('waterG', numberToText(roundTo(total - nextIce, 1)))
+    if (share > 0) set('iceG', numberToText(nextIce))
+  }
   const days = bean ? daysOffRoast(bean.roastDate, new Date()) : undefined
   const lowStock = bean && doseOk && bean.remainingG < dose && mode !== 'edit'
 
@@ -187,7 +230,7 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
   const current = formToDialValues(values)
   const changed = new Set(reference ? changedVariables(reference, current) : [])
   const changeCount = reference ? dialInChangeCount(reference, current) : 0
-  const prev = (key: 'doseG' | 'waterG' | 'grindSetting' | 'tempC', unit: string) =>
+  const prev = (key: 'doseG' | 'waterG' | 'iceG' | 'grindSetting' | 'tempC', unit: string) =>
     changed.has(key) ? withUnit(reference?.[key], unit) : undefined
   const grinderName = (id?: string) => (id ? (gear.find((g) => g.id === id)?.name ?? t('common.deletedGear')) : t('common.unspecified'))
 
@@ -218,7 +261,7 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
       return
     }
     const value: BrewInput = { ...result.value, ...tastingToFields(tasting) }
-    value.advice = adviceToStore(value, { bean, grinder: gear.find((g) => g.id === value.grinderId) })
+    value.advice = adviceToStore(value, { bean, grinder: gear.find((g) => g.id === value.grinderId), recipe })
     if (mode === 'edit' && brew) void run(() => updateBrew(brew.id, value), 'brew.msg.edited')
     else void run(() => addBrew(value), 'brew.msg.saved')
   }
@@ -263,7 +306,7 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
       )}
       {mode !== 'edit' && source && (
         <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-          {t(SOURCE_KEY[source])}
+          {t(source === 'recipe' && !isDefaultRecipeId(recipe.id) ? 'brew.source.picked' : SOURCE_KEY[source])}
           {reference && ` · ${formatDateTime(reference.brewedAt, new Date(), locale)}`}
         </p>
       )}
@@ -295,6 +338,18 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
         </p>
       )}
 
+      <div className="space-y-2">
+        <SelectField label={t('recipe.pick')} value={recipe.id} onChange={(e) => onRecipe(e.target.value)}>
+          {ownRecipes.length === 0 ? recipeOptions.map(recipeOption) : (
+            <>
+              <optgroup label={t('recipe.groupBuiltIn')}>{recipeOptions.filter((r) => r.isDefault).map(recipeOption)}</optgroup>
+              <optgroup label={t('recipe.groupOwn')}>{ownRecipes.map(recipeOption)}</optgroup>
+            </>
+          )}
+        </SelectField>
+        <RecipeCard key={recipe.id} recipe={recipe} />
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <NumberStepper label={t('brew.form.dose')} required value={values.doseG} step={step.dose} min={step.dose}
           start={dose ?? 15} error={err('doseG')} changedFrom={prev('doseG', ' g')}
@@ -303,8 +358,13 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
           start={water ?? 250} error={err('waterG')} changedFrom={prev('waterG', ' g')}
           onChange={(v) => set('waterG', v)} />
       </div>
+      {showIce && (
+        <NumberStepper label={t('brew.form.ice')} value={values.iceG} step={5} min={0} start={recipe.iceG}
+          hint={t('brew.form.iceHint')} error={err('iceG')} changedFrom={prev('iceG', ' g')}
+          onChange={(v) => set('iceG', v)} />
+      )}
 
-      <p aria-live="polite" className="-mt-2 text-center text-lg font-semibold tabular-nums">
+      <p aria-live="polite" className="text-center text-lg font-semibold tabular-nums">
         {r !== undefined ? t('brew.form.ratio', { ratio: formatRatio(r) }) : t('brew.form.ratioNone')}
         {bev !== undefined && bev > 0 && (
           <span className="ml-2 text-sm font-normal text-stone-600 dark:text-stone-400">
@@ -315,13 +375,13 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
 
       {mode === 'start' && (
         <div role="group" aria-label={t('brew.form.ratioPresets')} className="-mt-2 flex flex-wrap justify-center gap-2">
-          {RATIO_PRESETS[values.method].map((x) => (
+          {ratioPresets(recipe).map((x) => (
             <button
               key={x}
               type="button"
               disabled={!doseOk}
               aria-pressed={r !== undefined && Math.abs(r - x) < 0.05}
-              onClick={() => dose !== undefined && set('waterG', numberToText(waterForDose(dose, x)))}
+              onClick={() => applyRatio(x)}
               className="min-h-12 min-w-16 rounded-xl border border-stone-300 bg-white px-3 text-base font-semibold tabular-nums text-stone-800 hover:bg-stone-100 disabled:opacity-50 aria-pressed:border-amber-700 aria-pressed:bg-amber-100 aria-pressed:text-amber-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700 dark:aria-pressed:border-amber-500 dark:aria-pressed:bg-amber-950 dark:aria-pressed:text-amber-200"
             >
               {`1:${x}`}
@@ -352,8 +412,8 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
           error={err('grindSetting')} changedFrom={prev('grindSetting', '')}
           onChange={(v) => set('grindSetting', v)} />
         <NumberStepper label={t('brew.form.temp')} value={values.tempC} step={1} min={0} max={100}
-          start={reference?.tempC ?? 93}
-          hint={profile.tempRangeC ? t('brew.form.tempHint', { min: profile.tempRangeC[0], max: profile.tempRangeC[1] }) : undefined}
+          start={reference?.tempC ?? recipe.tempC ?? 93}
+          hint={!isDefaultRecipeId(recipe.id) && recipe.tempC !== undefined ? t('brew.form.tempHintRecipe', { c: formatGrams(recipe.tempC) }) : profile.tempRangeC ? t('brew.form.tempHint', { min: profile.tempRangeC[0], max: profile.tempRangeC[1] }) : undefined}
           error={err('tempC')} changedFrom={prev('tempC', ' °C')}
           onChange={(v) => set('tempC', v)} />
       </div>
@@ -366,13 +426,13 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
 
       {mode === 'start' ? (
         <p className="text-sm text-stone-600 dark:text-stone-400">
-          {t('brew.form.targetTime', { range: `${formatDuration(profile.timeRangeSec[0])}–${formatDuration(profile.timeRangeSec[1])}` })}
+          {t('brew.form.targetTime', { range: timeRangeText(timeRange) })}
         </p>
       ) : (
-        <NumberStepper label={t('brew.form.time')} value={values.totalTimeSec} step={5} min={5} start={profile.timeRangeSec[0]}
+        <NumberStepper label={t('brew.form.time')} value={values.totalTimeSec} step={5} min={5} start={timeRange[0]}
           hint={t(parseNumber(values.totalTimeSec) ? 'brew.form.timeHintWith' : 'brew.form.timeHint', {
             time: parseNumber(values.totalTimeSec) ? formatDuration(parseNumber(values.totalTimeSec)!) : '',
-            range: `${formatDuration(profile.timeRangeSec[0])}–${formatDuration(profile.timeRangeSec[1])}`,
+            range: timeRangeText(timeRange),
           })}
           error={err('totalTimeSec')} onChange={(v) => set('totalTimeSec', v)} />
       )}

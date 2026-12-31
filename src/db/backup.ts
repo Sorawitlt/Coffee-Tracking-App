@@ -1,6 +1,6 @@
 import { backupCounts, buildBackup, type BackupCounts, type BackupFile, type ParsedBackup } from '../domain/backup'
 import { nowIso } from '../domain/id'
-import { DEFAULT_RECIPES } from '../domain/recipes'
+import { BUILT_IN_RECIPES } from '../domain/recipes'
 import type { Bean, Brew, Gear, ISODateTime } from '../domain/types'
 import { db } from './db'
 import { DEFAULT_SETTINGS, getSettings, updateSettings } from './settings'
@@ -61,7 +61,7 @@ export async function restoreBackup(backup: ParsedBackup): Promise<BackupCounts>
     await db.beans.bulkAdd(backup.beans)
     await db.gear.bulkAdd(backup.gear)
     // สูตรตั้งต้นใส่ทีหลังเสมอ — ถ้ารหัสสูตรของผู้ใช้ในไฟล์ชนกับสูตรตั้งต้น สูตรตั้งต้นของแอปชนะ
-    await db.recipes.bulkPut([...backup.recipes, ...DEFAULT_RECIPES])
+    await db.recipes.bulkPut([...backup.recipes, ...BUILT_IN_RECIPES])
     await db.brews.bulkAdd(backup.brews)
     await db.settings.put(stripUndefined({ ...DEFAULT_SETTINGS, ...backup.settings, lastBackupAt, id: 'app' as const }))
   })

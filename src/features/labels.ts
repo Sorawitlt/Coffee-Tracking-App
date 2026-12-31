@@ -1,5 +1,6 @@
 import type { FlavorGroup, FlavorTag } from '../domain/flavors'
-import type { BeanProcess, GearType, Method, RoastLevel, StepAction } from '../domain/types'
+import type { RecipeSourceKind } from '../domain/recipeSources'
+import type { BeanProcess, GearType, GrindHint, Method, RoastLevel, StepAction } from '../domain/types'
 import type { MessageKey } from '../i18n'
 
 /**
@@ -48,6 +49,7 @@ export const METHOD_LABEL: Record<Method, string> = {
   espresso: 'Espresso',
   v60: 'V60',
   kalita: 'Kalita Wave',
+  flatBottom: 'Flat-bottom (B75)',
   chemex: 'Chemex',
   aeropress: 'AeroPress',
   frenchPress: 'French Press',
@@ -63,7 +65,11 @@ export const STEP_ACTION_KEY: Record<StepAction, MessageKey> = {
   swirl: 'label.step.swirl',
   steep: 'label.step.steep',
   press: 'label.step.press',
+  preinfuse: 'label.step.preinfuse',
+  soak: 'label.step.soak',
+  ramp: 'label.step.ramp',
   extract: 'label.step.extract',
+  decline: 'label.step.decline',
   drawdown: 'label.step.drawdown',
   heat: 'label.step.heat',
   removeFromHeat: 'label.step.removeFromHeat',
@@ -79,12 +85,35 @@ export const STEP_ACTION_HINT_KEY: Record<StepAction, MessageKey> = {
   swirl: 'label.stepHint.swirl',
   steep: 'label.stepHint.steep',
   press: 'label.stepHint.press',
+  preinfuse: 'label.stepHint.preinfuse',
+  soak: 'label.stepHint.soak',
+  ramp: 'label.stepHint.ramp',
   extract: 'label.stepHint.extract',
+  decline: 'label.stepHint.decline',
   drawdown: 'label.stepHint.drawdown',
   heat: 'label.stepHint.heat',
   removeFromHeat: 'label.stepHint.removeFromHeat',
   filter: 'label.stepHint.filter',
   custom: 'label.stepHint.custom',
+}
+
+// ---------- สูตร ----------
+
+export const GRIND_HINT_KEY: Record<GrindHint, MessageKey> = {
+  veryFine: 'label.grind.veryFine',
+  fine: 'label.grind.fine',
+  mediumFine: 'label.grind.mediumFine',
+  medium: 'label.grind.medium',
+  mediumCoarse: 'label.grind.mediumCoarse',
+  coarse: 'label.grind.coarse',
+}
+
+export const RECIPE_SOURCE_KEY: Record<RecipeSourceKind, MessageKey> = {
+  originator: 'label.recipeSource.originator',
+  manufacturer: 'label.recipeSource.manufacturer',
+  research: 'label.recipeSource.research',
+  retailer: 'label.recipeSource.retailer',
+  secondary: 'label.recipeSource.secondary',
 }
 
 // ---------- ผลชิม (ขั้น 6) ----------

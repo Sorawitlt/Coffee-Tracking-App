@@ -1,5 +1,5 @@
-import { ratio } from './calc'
-import { getDefaultRecipe } from './recipes'
+import { ratio, totalWaterG } from './calc'
+import { getDefaultRecipe, recipeIdOf } from './recipes'
 import type { Bean, Brew, Method, Recipe } from './types'
 
 /**
@@ -14,6 +14,8 @@ export interface BrewDraft {
   method: Method
   doseG: number
   waterG: number
+  /** น้ำแข็งในเหยือก (สูตรเย็น) */
+  iceG?: number
   tempC?: number
   grindSetting?: number
   grinderId?: string
@@ -46,6 +48,7 @@ export function draftFromBrew(brew: Brew): BrewDraft {
     method: brew.method,
     doseG: brew.doseG,
     waterG: brew.waterG,
+    iceG: brew.iceG,
     tempC: brew.tempC,
     grindSetting: brew.grindSetting,
     grinderId: brew.grinderId,
@@ -61,10 +64,16 @@ export interface BuildDraftParams {
   brews: readonly Brew[]
   /** สูตรที่ใช้เมื่อไม่มีประวัติ — ไม่ส่ง = สูตรตั้งต้นของวิธีนั้น */
   recipe?: Recipe
+  /**
+   * true = ผู้ใช้เลือก `recipe` เอง → ใช้ประวัติเฉพาะที่ชงด้วยสูตรนี้
+   * ยังไม่เคยชงสูตรนี้ = ค่าจากสูตร แต่คงเครื่องบด/อุปกรณ์ที่ใช้อยู่ (เบอร์บดต้องหาใหม่ จึงเว้นว่าง)
+   */
+  onlyRecipe?: boolean
 }
 
-export function buildDraft({ method, beanId, brews, recipe }: BuildDraftParams): DraftResult {
-  const sameMethod = brews.filter((b) => b.method === method)
+export function buildDraft({ method, beanId, brews, recipe, onlyRecipe = false }: BuildDraftParams): DraftResult {
+  const ofMethod = brews.filter((b) => b.method === method)
+  const sameMethod = onlyRecipe && recipe ? ofMethod.filter((b) => recipeIdOf(b) === recipe.id) : ofMethod
   const sameBean = beanId === undefined ? undefined : latestBrew(sameMethod.filter((b) => b.beanId === beanId))
   if (sameBean) return { draft: draftFromBrew(sameBean), source: 'sameBean', reference: sameBean }
 
@@ -72,8 +81,12 @@ export function buildDraft({ method, beanId, brews, recipe }: BuildDraftParams):
   if (lastOfMethod) return { draft: draftFromBrew(lastOfMethod), source: 'sameMethod', reference: lastOfMethod }
 
   const r = recipe ?? getDefaultRecipe(method)
+  const gear = latestBrew(ofMethod)
   return {
-    draft: { method, doseG: r.doseG, waterG: r.waterG, tempC: r.tempC, recipeId: r.id },
+    draft: {
+      method, doseG: r.doseG, waterG: r.waterG, iceG: r.iceG, tempC: r.tempC, recipeId: r.id,
+      grinderId: gear?.grinderId, brewerId: gear?.brewerId,
+    },
     source: 'recipe',
   }
 }
@@ -99,7 +112,7 @@ export function pickDefaultMethod(brews: readonly Brew[], fallback: Method): Met
  * ตัวแปรที่ผู้ชงจงใจปรับเพื่อ dial-in (PLAN ข้อ 4: ปรับทีละ 1 ตัวแปร)
  * ไม่รวมเวลาชง เพราะเป็นผลลัพธ์ ไม่ใช่สิ่งที่ตั้งค่าได้
  */
-export const DIAL_VARIABLES = ['doseG', 'waterG', 'grindSetting', 'tempC', 'grinderId'] as const
+export const DIAL_VARIABLES = ['doseG', 'waterG', 'iceG', 'grindSetting', 'tempC', 'grinderId'] as const
 export type DialVariable = (typeof DIAL_VARIABLES)[number]
 
 export type DialValues = Partial<Pick<Brew, DialVariable>>
@@ -122,9 +135,12 @@ const SAME_RATIO_TOLERANCE = 0.01
 export function dialInChangeCount(reference: DialValues, current: DialValues): number {
   const changed = changedVariables(reference, current)
   let n = changed.length
-  if (changed.includes('doseG') && changed.includes('waterG')) {
-    const r0 = ratio(reference.doseG ?? 0, reference.waterG ?? 0)
-    const r1 = ratio(current.doseG ?? 0, current.waterG ?? 0)
+  // น้ำกับน้ำแข็งเปลี่ยนพร้อมกัน = เปลี่ยน "น้ำทั้งหมด" ครั้งเดียว
+  if (changed.includes('waterG') && changed.includes('iceG')) n -= 1
+  if (changed.includes('doseG') && (changed.includes('waterG') || changed.includes('iceG'))) {
+    const total = (v: DialValues) => totalWaterG({ waterG: v.waterG ?? 0, iceG: v.iceG })
+    const r0 = ratio(reference.doseG ?? 0, total(reference))
+    const r1 = ratio(current.doseG ?? 0, total(current))
     if (r0 !== undefined && r1 !== undefined && Math.abs(r1 - r0) / r0 <= SAME_RATIO_TOLERANCE) n -= 1
   }
   return n
@@ -132,18 +148,19 @@ export function dialInChangeCount(reference: DialValues, current: DialValues): n
 
 /**
  * การชงก่อนหน้าของเมล็ด+วิธีเดียวกัน ที่ชงก่อน `before` — ใช้เป็นตัวเทียบตอนแก้ไขบันทึกเก่า
- * ไม่ส่ง `before` = ล่าสุดทั้งหมด
+ * ไม่ส่ง `before` = ล่าสุดทั้งหมด · ส่ง `recipeId` = เทียบเฉพาะการชงสูตรเดียวกัน (ต่างสูตรเทียบค่ากันไม่ได้)
  */
 export function findReferenceBrew(
   brews: readonly Brew[],
-  target: { beanId: string; method: Method; before?: Pick<Brew, 'id' | 'brewedAt'> },
+  target: { beanId: string; method: Method; recipeId?: string; before?: Pick<Brew, 'id' | 'brewedAt'> },
 ): Brew | undefined {
-  const { beanId, method, before } = target
+  const { beanId, method, recipeId, before } = target
   return latestBrew(
     brews.filter(
       (b) =>
         b.beanId === beanId &&
         b.method === method &&
+        (recipeId === undefined || recipeIdOf(b) === recipeId) &&
         (!before || (b.id !== before.id && b.brewedAt <= before.brewedAt)),
     ),
   )
