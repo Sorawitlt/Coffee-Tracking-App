@@ -10,6 +10,8 @@ import { formatDateTime } from '../format'
 import { countsText, daysAgoText, type Message } from './backupText'
 import { downloadTextFile, exportFileName, MIME_CSV, MIME_JSON, type ExportKind } from './files'
 import { RestoreSection } from './RestoreSection'
+import { driveConfigured } from './drive/config'
+import { DriveSection } from './drive/DriveSection'
 
 function Card({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -22,7 +24,7 @@ function Card({ title, children }: { title: string; children: ReactNode }) {
 
 type Notice = { kind: 'ok' | 'error'; message: Message }
 
-/** หน้า "ข้อมูลของฉัน": สำรอง/นำกลับ (JSON) · ส่งออก CSV · สถานะที่เก็บข้อมูลในเครื่อง */
+/** หน้า "ข้อมูลของฉัน": Google Drive (ถ้าตั้งค่าไว้) · สำรอง/นำกลับ (JSON) · ส่งออก CSV · สถานะที่เก็บข้อมูลในเครื่อง */
 export default function DataPage({ onClose }: { onClose: () => void }) {
   const { t, locale } = useI18n()
   const settings = useLive(getSettings)
@@ -87,6 +89,12 @@ export default function DataPage({ onClose }: { onClose: () => void }) {
         >
           {notice.message(t)}
         </p>
+      )}
+
+      {driveConfigured() && (
+        <Card title={t('drive.title')}>
+          <DriveSection />
+        </Card>
       )}
 
       <Card title={t('data.backupCard')}>

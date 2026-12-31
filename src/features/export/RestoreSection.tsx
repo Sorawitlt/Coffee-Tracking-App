@@ -1,12 +1,12 @@
 import { useId, useState } from 'react'
-import { countData, createBackup, markBackedUp, restoreBackup, useLive } from '../../db'
+import { createBackup, markBackedUp, restoreBackup } from '../../db'
 import { parseBackup, type ParsedBackup } from '../../domain/backup'
-import { backupCounts } from '../../domain/backup'
 import { Button } from '../../components/Button'
-import { useI18n } from '../../i18n/I18nProvider'
-import { formatDateTime } from '../format'
+import { useT } from '../../i18n/I18nProvider'
 import { backupErrorText, countsText, type Message } from './backupText'
 import { downloadTextFile, exportFileName, MAX_BACKUP_BYTES, MIME_JSON, readFileText } from './files'
+import { noteDataReplaced } from './drive/driveStore'
+import { RestoreConfirm } from './RestoreConfirm'
 
 type State =
   | { step: 'idle' }
@@ -17,10 +17,9 @@ type State =
 
 /** นำข้อมูลกลับจากไฟล์สำรอง — ตรวจไฟล์ → ยืนยัน (แสดงจำนวนที่จะถูกแทนที่) → แทนที่ทั้งหมดใน Transaction เดียว */
 export function RestoreSection() {
-  const { t, locale } = useI18n()
+  const t = useT()
   const inputId = useId()
   const [state, setState] = useState<State>({ step: 'idle' })
-  const current = useLive(countData)
 
   async function onPick(input: HTMLInputElement) {
     const file = input.files?.[0]
@@ -56,6 +55,7 @@ export function RestoreSection() {
     setState({ step: 'busy' })
     try {
       const counts = await restoreBackup(backup)
+      noteDataReplaced()
       setState({ step: 'done', message: (tt) => tt('restore.done', { counts: countsText(counts, tt) }) })
     } catch {
       setState({ step: 'error', message: (tt) => tt('restore.failed') })
@@ -95,30 +95,21 @@ export function RestoreSection() {
       )}
 
       {state.step === 'confirm' && (
-        <div role="group" aria-label={t('restore.confirmAria')} className="space-y-3 rounded-xl border border-red-300 bg-red-50 p-4 dark:border-red-800 dark:bg-red-950">
-          <p className="font-semibold text-red-900 dark:text-red-200">{t('restore.confirmTitle')}</p>
-          <dl className="space-y-1 text-sm text-stone-900 dark:text-stone-100">
-            <div>
-              <dt className="font-medium">{t('restore.inFile', { file: state.fileName, when: formatDateTime(state.backup.exportedAt, new Date(), locale) })}</dt>
-              <dd>{countsText(backupCounts(state.backup), t)}</dd>
-            </div>
-            <div>
-              <dt className="font-medium">{t('restore.onDevice')}</dt>
-              <dd>{current ? countsText(current, t) : '…'}</dd>
-            </div>
-          </dl>
-          <p className="text-sm text-red-900 dark:text-red-200">{t('restore.irreversible')}</p>
-          {state.savedFirst && (
-            <p role="status" className="text-sm font-medium text-green-800 dark:text-green-300">
-              {t('restore.savedFirst')}
-            </p>
-          )}
-          <div className="flex flex-wrap gap-2">
-            <Button variant="danger" onClick={() => void confirm()}>{t('restore.confirmBtn')}</Button>
-            <Button onClick={() => void saveCurrentFirst()}>{t('restore.saveFirst')}</Button>
-            <Button variant="ghost" onClick={() => setState({ step: 'idle' })}>{t('common.cancel')}</Button>
-          </div>
-        </div>
+        <RestoreConfirm
+          sourceName={state.fileName}
+          backup={state.backup}
+          warning={t('restore.irreversible')}
+          onConfirm={() => void confirm()}
+          onCancel={() => setState({ step: 'idle' })}
+          note={
+            state.savedFirst && (
+              <p role="status" className="text-sm font-medium text-green-800 dark:text-green-300">
+                {t('restore.savedFirst')}
+              </p>
+            )
+          }
+          extraAction={<Button onClick={() => void saveCurrentFirst()}>{t('restore.saveFirst')}</Button>}
+        />
       )}
     </div>
   )

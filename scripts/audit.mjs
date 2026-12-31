@@ -113,10 +113,12 @@ async function runAxe(browser) {
   const axeSource = readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8')
   for (const colorScheme of ['light', 'dark']) {
     const context = await browser.newContext({ viewport: { width: 360, height: 740 }, colorScheme, serviceWorkers: 'block' })
+    const drive = await mockGoogle(context)
     const page = await context.newPage()
     const errors = []
     page.on('pageerror', (e) => errors.push(e.message))
-    page.on('console', (m) => m.type() === 'error' && errors.push(m.text()))
+    // 403 ตอนจำลอง Drive เต็มเป็นของที่ตั้งใจให้เกิด
+    page.on('console', (m) => m.type() === 'error' && !(drive.full && m.text().includes('403')) && errors.push(m.text()))
 
     const scan = async (name) => {
       await page.waitForTimeout(300) // รอแอนิเมชัน/กราฟวาดเสร็จ
@@ -167,6 +169,11 @@ async function runAxe(browser) {
     await click(both('restore.confirmBtn'))
     await page.getByText(/^Data restored/).waitFor()
     await scan('ข้อมูลของฉัน (หลังนำกลับ)')
+    // ส่วน Google Drive แสดงเฉพาะ build ที่มี VITE_GOOGLE_CLIENT_ID — ตรวจกับ Google จำลอง ไม่แตะบัญชีจริง
+    const driveCard = page.getByRole('region', { name: both('drive.title') })
+    const hasDrive = (await driveCard.count()) > 0
+    if (!hasDrive) console.log('  · ข้ามส่วน Google Drive (ยังไม่ได้ตั้ง VITE_GOOGLE_CLIENT_ID)')
+    else await driveScreens(page, driveCard, scan, drive, colorScheme)
 
     await nav(0)
     await scan('ชง (มีเมล็ด)')
@@ -276,6 +283,82 @@ async function runAxe(browser) {
     if (errors.length) fail(`[${colorScheme}] console error: ${[...new Set(errors)].join(' | ')}`)
     await context.close()
   }
+}
+
+/** Google จำลองในเบราว์เซอร์: หน้าต่างเข้าสู่ระบบตอบสำเร็จทันที + ไฟล์สำรอง 2 เครื่องใน Drive */
+async function mockGoogle(context) {
+  const state = { full: false, files: [] }
+  const hours = (n) => new Date(Date.now() - n * 3600000).toISOString()
+  const add = (id, device, label, exportedAt, brews, beans) =>
+    state.files.push({ id, name: `brew-log-backup-${exportedAt.slice(0, 10)}-${label.toLowerCase()}.json`, size: '1', appProperties: { app: 'brew-log', kind: 'backup', device, label, exportedAt, n_brews: String(brews), n_beans: String(beans) } })
+  add('f1', 'tablet', 'Android tablet', hours(20), 42, 6)
+  add('f2', 'old', 'Windows', hours(70), 31, 5)
+  await context.route('https://accounts.google.com/gsi/client', (route) =>
+    route.fulfill({
+      contentType: 'text/javascript',
+      body: `window.google={accounts:{oauth2:{initTokenClient:(c)=>({requestAccessToken:()=>setTimeout(()=>c.callback({access_token:'x',expires_in:3599,scope:c.scope}),50)})}}}`,
+    }),
+  )
+  await context.route('https://www.googleapis.com/**', async (route) => {
+    const req = route.request()
+    const url = new URL(req.url())
+    const reply = (body, status = 200) => route.fulfill({ status, headers: { 'access-control-allow-origin': '*' }, contentType: 'application/json', body: JSON.stringify(body) })
+    if (req.method() === 'OPTIONS') return route.fulfill({ status: 204, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' } })
+    if (url.pathname.endsWith('/about')) return reply({ user: { permissionId: 'a', emailAddress: 'coffee.lover@example.com' } })
+    if (url.searchParams.get('alt') === 'media') return reply(sampleBackup())
+    if (req.method() === 'GET') return reply({ files: url.searchParams.get('q').includes("'folder'") ? [{ id: 'folder' }] : state.files })
+    if (state.full) return reply({ error: { errors: [{ reason: 'storageQuotaExceeded' }] } }, 403)
+    const [, meta, content] = req.postData().split(/\r?\n--brewlog\d+|^--brewlog\d+/).map((p) => p.slice(p.indexOf('\r\n\r\n') + 4))
+    const saved = { id: 'mine', ...JSON.parse(meta), size: String(Buffer.byteLength(content)) }
+    state.files = [saved, ...state.files.filter((f) => f.id !== 'mine')]
+    return reply(saved)
+  })
+  return state
+}
+
+/** ทุกสภาพของส่วน Google Drive + ภาพหน้าจอภาษาไทยเก็บใน .audit/ */
+async function driveScreens(page, card, scan, drive, colorScheme) {
+  const press = (key) => card.getByRole('button', { name: both(key) }).click()
+  // เมนูล่างเป็น sticky จึงบังการ์ดที่ยาวกว่าจอในภาพ → ซ่อนไว้ระหว่างถ่าย
+  const shot = (name) => card.screenshot({ path: `${OUT_DIR}/${colorScheme}-drive-${name}.png`, style: 'nav { visibility: hidden }' })
+  const switchLanguage = () => page.getByRole('button', { name: both('app.language.switchTo') }).click()
+  await switchLanguage() // → ไทย
+  await scan('Google Drive — ยังไม่เชื่อม')
+  await shot('1-start')
+  await press('drive.backup')
+  await card.getByText(both('drive.backupDone')).waitFor()
+  await scan('Google Drive — สำรองแล้ว + มีไฟล์จากอีกเครื่อง')
+  await shot('2-done')
+  await press('drive.newerKeep')
+  await press('drive.openList')
+  await card.locator('li button').first().waitFor()
+  await scan('Google Drive — รายการไฟล์')
+  await shot('3-list')
+  await card.locator('li button').nth(1).click()
+  await card.getByRole('group').waitFor()
+  await scan('Google Drive — ยืนยันนำกลับ')
+  await shot('4-confirm')
+  await card.getByRole('button', { name: both('common.cancel') }).click()
+  drive.full = true
+  await press('drive.backup')
+  await card.getByRole('alert').waitFor()
+  await scan('Google Drive — พื้นที่เต็ม')
+  await shot('5-full')
+  drive.full = false
+  // เปิดแอปวันถัดไป: สิทธิ์หมด มีข้อมูลใหม่ค้าง → แถบชวนแตะบนแท็บเมล็ด
+  await page.evaluate(() => {
+    const s = JSON.parse(localStorage.getItem('brewlog.drive'))
+    localStorage.setItem('brewlog.drive', JSON.stringify({ ...s, backedUpAt: '2026-01-01T00:00:00.000Z', savedFingerprint: 'old' }))
+  })
+  await page.reload()
+  await page.locator('nav button').nth(2).click()
+  await page.getByRole('region', { name: both('drive.strip.aria') }).waitFor()
+  await scan('Google Drive — แถบชวนสำรอง')
+  await page.screenshot({ path: `${OUT_DIR}/${colorScheme}-drive-6-strip.png` })
+  await page.evaluate(() => localStorage.removeItem('brewlog.drive'))
+  await switchLanguage() // → อังกฤษ (ขั้นถัดไปใช้ภาษาอังกฤษ)
+  await page.reload()
+  await page.locator('nav').waitFor()
 }
 
 async function runPwa(browser) {
