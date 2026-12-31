@@ -67,10 +67,13 @@ export function useDriveWatch(): void {
   }, [linked])
 }
 
-/** ควรชวนให้แตะเพื่อสำรองไหม: มีข้อมูลค้างข้ามวันและสิทธิ์จาก Google หมดแล้ว — ไม่เกินวันละครั้ง */
+/**
+ * ควรชวนให้แตะเพื่อสำรองไหม: มีข้อมูลค้างข้ามวันและสิทธิ์จาก Google หมดแล้ว — ไม่เกินวันละครั้ง
+ * เข้า Google แล้วแต่ส่งไม่สำเร็จ = ยังต้องแสดงพร้อมสาเหตุ ห้ามหายไปเงียบ ๆ จนเข้าใจว่าสำรองแล้ว
+ */
 export function needsDriveTap(v: DriveView, now: Date = new Date()): boolean {
   const { account, auto, backedUpAt, snoozedDay } = v.device
-  if (!driveConfigured() || !account || !auto || v.signedIn || !v.dirty) return false
+  if (!driveConfigured() || !account || !auto || !v.dirty || (v.signedIn && !v.error)) return false
   const today = localDay(now.toISOString())
   return snoozedDay !== today && (backedUpAt === undefined || localDay(backedUpAt) !== today)
 }

@@ -479,8 +479,31 @@ describe('สำรองอัตโนมัติ', () => {
 
     await user.click(screen.getByRole('button', { name: /สำรองขึ้น Drive/ }))
     await waitFor(() => expect(google.popups).toHaveLength(2))
+    await waitFor(() => expect(google.backups.map((f) => beanNames(f.content)).at(-1)).toEqual(['Guji', 'Kenya']))
+    await waitFor(() => expect(getDriveView()).toMatchObject({ dirty: false, job: undefined }))
+    expect(screen.queryByText('มีข้อมูลใหม่ที่ยังไม่ได้ขึ้น Drive')).not.toBeInTheDocument()
+  })
+
+  it('แตะแถบแล้วเข้า Google ได้ แต่ส่งไฟล์ไม่สำเร็จ → แถบบอกสาเหตุ ไม่หายไปเงียบ ๆ · ลองใหม่แล้วสำเร็จ', async () => {
+    await seed()
+    await backupToDrive({ tap: true })
+    resetDriveForTest()
+    writeDeviceState({ backedUpAt: '2026-01-01T00:00:00.000Z' })
+    await newBean('Kenya')
+    const user = userEvent.setup()
+    render(<App />)
+    await user.click(screen.getByRole('button', { name: 'เมล็ด' }))
+    await screen.findByText('มีข้อมูลใหม่ที่ยังไม่ได้ขึ้น Drive')
+    google.fail = (method) => (method === 'GET' ? undefined : FakeGoogle.error(403, 'storageQuotaExceeded'))
+    await user.click(screen.getByRole('button', { name: /สำรองขึ้น Drive/ }))
+    expect(await screen.findByRole('alert')).toHaveTextContent(/เต็ม/)
+    expect(screen.getByText('มีข้อมูลใหม่ที่ยังไม่ได้ขึ้น Drive')).toBeInTheDocument()
+
+    google.fail = () => undefined
+    await user.click(screen.getByRole('button', { name: /สำรองขึ้น Drive/ }))
+    await waitFor(() => expect(google.backups.map((f) => beanNames(f.content)).at(-1)).toEqual(['Guji', 'Kenya']))
     await waitFor(() => expect(screen.queryByText('มีข้อมูลใหม่ที่ยังไม่ได้ขึ้น Drive')).not.toBeInTheDocument())
-    expect(google.backups.map((f) => beanNames(f.content)).at(-1)).toEqual(['Guji', 'Kenya'])
+    expect(google.popups).toHaveLength(2)
   })
 
   it('"ไว้ทีหลัง" → เงียบทั้งวัน', async () => {
