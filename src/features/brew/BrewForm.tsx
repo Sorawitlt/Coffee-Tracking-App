@@ -24,6 +24,7 @@ import { formatDateTime, formatDuration, formatGrams } from '../format'
 import { METHOD_LABEL } from '../labels'
 import { RecipeCard } from '../recipe/RecipeCard'
 import { recipeName, timeRangeText } from '../recipe/recipeText'
+import type { BrewRequest } from './brewRequest'
 import {
   brewToForm, draftToForm, formToDialValues, toDateTimeLocal, validateBrewForm, type BrewFormErrors, type BrewFormValues,
 } from './brewForm'
@@ -50,6 +51,8 @@ export interface BrewFormProps {
    * ยังเทียบ "ค่าที่เปลี่ยน" กับการชงครั้งก่อนของเมล็ด+วิธีเดียวกันตามปกติ
    */
   prefill?: BrewFormPrefill
+  /** mode `start`: วิธี/สูตร/ถุงที่เลือกมาจากคู่มือ — ค่าตั้งยังมาจากประวัติของสูตรนั้นก่อนเสมอ */
+  initial?: BrewRequest
   /** mode `start`: ผู้ใช้กด "เริ่มชง" (ค่าผ่านการตรวจสอบแล้ว) */
   onStart?: (input: BrewInput) => void
   /**
@@ -58,6 +61,8 @@ export interface BrewFormProps {
    */
   onDone: (messageKey?: MessageKey, adviceBrewId?: string) => void
   onGoToBeans: () => void
+  /** mode `start`: เปิดคู่มือให้ช่วยเลือกวิธีสำหรับถุงที่เลือกอยู่ */
+  onAskGuide?: (beanId?: string) => void
 }
 
 export interface BrewFormPrefill {
@@ -101,7 +106,7 @@ function stepsFor(method: Method) {
 
 const withUnit = (v: number | undefined, unit: string) => (v === undefined ? '—' : `${formatGrams(v)}${unit}`)
 
-function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, beans, gear, brews, recipes, defaultMethod }: InnerProps) {
+function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBeans, onAskGuide, beans, gear, brews, recipes, defaultMethod }: InnerProps) {
   const { t, locale } = useI18n()
   const activeBeans = beans.filter((b) => !b.archived)
   const grinders = gear.filter((g) => g.type === 'grinder')
@@ -118,6 +123,13 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
     }
     if (mode === 'repeat' && brew) {
       return { values: draftToForm(draftFromBrew(brew), brew.beanId, new Date()), reference: brew, source: undefined }
+    }
+    if (initial && !prefill) {
+      const beanId = activeBeans.find((b) => b.id === initial.beanId)?.id ?? pickDefaultBeanId(activeBeans, brews) ?? ''
+      const recipe = resolveRecipe(recipes, initial.method, initial.recipeId)
+      const r = buildDraft({ method: initial.method, beanId: beanId || undefined, brews, recipe, onlyRecipe: true })
+      const tempC = r.source === 'recipe' ? (initial.tempC ?? r.draft.tempC) : r.draft.tempC
+      return { values: draftToForm({ ...r.draft, tempC }, beanId, new Date()), reference: r.reference, source: r.source }
     }
     const method = prefill?.values.method ?? pickDefaultMethod(brews, defaultMethod)
     const beanId = prefill?.values.beanId ?? pickDefaultBeanId(activeBeans, brews) ?? ''
@@ -137,7 +149,7 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
   const [reference, setReference] = useState<Brew | undefined>(init.reference)
   const [source, setSource] = useState<DraftSource | undefined>(init.source)
   /** ผู้ใช้เลือกสูตรเองแล้ว → เปลี่ยนเมล็ดก็คงสูตรเดิมไว้ */
-  const [recipePicked, setRecipePicked] = useState(prefill !== undefined || mode === 'repeat')
+  const [recipePicked, setRecipePicked] = useState(prefill !== undefined || initial !== undefined || mode === 'repeat')
   const [errors, setErrors] = useState<BrewFormErrors>({})
   const [saving, setSaving] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -336,6 +348,12 @@ function BrewFormInner({ mode, brew, prefill, onStart, onDone, onGoToBeans, bean
           )}
           {t('brew.form.remainingG', { g: formatGrams(Math.max(0, bean.remainingG)) })}
         </p>
+      )}
+
+      {mode === 'start' && onAskGuide && (
+        <Button variant="ghost" className="-my-2 w-full text-left text-sm" onClick={() => onAskGuide(values.beanId || undefined)}>
+          {t('brew.form.askGuide')}
+        </Button>
       )}
 
       <div className="space-y-2">

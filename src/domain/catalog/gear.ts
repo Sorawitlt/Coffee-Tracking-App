@@ -227,6 +227,26 @@ export const GEAR_MODELS: readonly GearModel[] = [
     verifiedAt: VERIFIED,
   },
 
+  {
+    id: 'timemore-chestnut-s3',
+    type: 'grinder',
+    brand: 'TIMEMORE',
+    model: 'Chestnut S3',
+    aliases: ['S3', 'Timemore S3'],
+    specs: { drive: 'manual', adjustment: 'stepped', micronsPerClick: 15 },
+    grindGuide: [
+      { methods: ['espresso'], min: 1, max: 15 },
+      { methods: ['moka'], min: 5, max: 20 },
+      { methods: ['v60', 'kalita', 'flatBottom', 'chemex'], min: 50, max: 80 },
+      { methods: ['frenchPress'], min: 80, max: 90 },
+    ],
+    notes: ['countClicks'],
+    sources: [
+      s('manufacturer', 'TIMEMORE — Chestnut S3 (clicks per brew method)', 'https://www.timemore.com/collections/em5/products/timemore-manual-coffee-grinder-chestnut-s3'),
+    ],
+    verifiedAt: '2026-12-31',
+  },
+
   // ======================= อุปกรณ์ดริป / แช่ =======================
   {
     id: 'hario-v60-02-ceramic',

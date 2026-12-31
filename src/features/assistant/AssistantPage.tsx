@@ -7,6 +7,7 @@ import { useT } from '../../i18n/I18nProvider'
 import { formatDuration } from '../format'
 import { BrewForm, type BrewFormPrefill } from '../brew/BrewForm'
 import { BrewResult } from '../brew/BrewResult'
+import type { BrewRequest } from '../brew/brewRequest'
 import { BrewingScreen } from './BrewingScreen'
 import { FinishedScreen } from './FinishedScreen'
 import {
@@ -19,6 +20,10 @@ interface Props {
   active?: boolean
   /** พาไปแท็บเมล็ดเมื่อยังไม่มีเมล็ดให้เลือก */
   onGoToBeans: () => void
+  /** "ชงสูตรนี้" จากคู่มือ — object ใหม่ทุกครั้งที่กด */
+  request?: BrewRequest
+  /** เปิดคู่มือให้ช่วยเลือกวิธีสำหรับถุงที่เลือกอยู่ */
+  onAskGuide?: (beanId?: string) => void
 }
 
 interface Notice {
@@ -34,7 +39,7 @@ const noop = () => undefined
  * ตัวเซสชันเก็บใน localStorage ทุกครั้งที่เปลี่ยน → ปิด/เปิดแอปกลางคันแล้วกลับมาชงต่อได้
  * ฟอร์มบันทึกหลังชงมีส่วนชิม & ให้คะแนน แล้วต่อด้วยหน้าคำแนะนำ "ครั้งหน้าลอง …" (ขั้น 6)
  */
-export default function AssistantPage({ active = true, onGoToBeans }: Props) {
+export default function AssistantPage({ active = true, onGoToBeans, request, onAskGuide }: Props) {
   const t = useT()
   const [session, setSession] = useState<AssistantSession | undefined>(loadSession)
   const [saving, setSaving] = useState(false)
@@ -43,6 +48,20 @@ export default function AssistantPage({ active = true, onGoToBeans }: Props) {
   const [setupPrefill, setSetupPrefill] = useState<BrewFormPrefill>()
   /** บันทึกแล้วมีคำแนะนำ → แสดงหน้า "ครั้งหน้าลอง …" (เซสชันถูกล้างไปแล้วตั้งแต่ตอนบันทึก) */
   const [result, setResult] = useState<{ brewId: string; messageKey: MessageKey }>()
+
+  /** สูตรที่เลือกมาจากคู่มือ ใช้ตั้งต้นฟอร์มเตรียมชง (นับ `id` เพื่อเปิดฟอร์มใหม่ทุกครั้งที่กด) */
+  const [picked, setPicked] = useState<{ id: number; request: BrewRequest }>()
+  const [handled, setHandled] = useState<BrewRequest>()
+  if (request && request !== handled) {
+    setHandled(request)
+    // มีการชงค้างอยู่ (กำลังจับเวลาหรือยังไม่บันทึก) → ห้ามทับ บอกให้จบก่อน
+    if (session) setNotice({ messageKey: 'assistant.busy', tone: 'warn' })
+    else {
+      setPicked((p) => ({ id: (p?.id ?? 0) + 1, request }))
+      setSetupPrefill(undefined)
+      setResult(undefined)
+    }
+  }
 
   // ข้อความยืนยันหายเองหลังไม่กี่วินาที
   useEffect(() => {
@@ -77,6 +96,7 @@ export default function AssistantPage({ active = true, onGoToBeans }: Props) {
     let recipe = input.recipeId ? await getRecipe(input.recipeId).catch(() => undefined) : undefined
     if (!recipe || recipe.method !== input.method) recipe = getDefaultRecipe(input.method)
     setSetupPrefill(undefined)
+    setPicked(undefined)
     setNotice(undefined)
     commit(
       newSession(
@@ -141,7 +161,16 @@ export default function AssistantPage({ active = true, onGoToBeans }: Props) {
       {!session && result ? (
         <BrewResult key="result" brewId={result.brewId} messageKey={result.messageKey} onDone={closeResult} />
       ) : !session ? (
-        <BrewForm key="setup" mode="start" prefill={setupPrefill} onStart={(input) => void start(input)} onDone={noop} onGoToBeans={onGoToBeans} />
+        <BrewForm
+          key={`setup-${picked?.id ?? 0}`}
+          mode="start"
+          prefill={setupPrefill}
+          initial={picked?.request}
+          onStart={(input) => void start(input)}
+          onDone={noop}
+          onGoToBeans={onGoToBeans}
+          onAskGuide={onAskGuide}
+        />
       ) : finished && saving ? (
         <BrewForm
           key="save"

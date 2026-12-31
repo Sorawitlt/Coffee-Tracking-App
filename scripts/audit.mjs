@@ -27,6 +27,9 @@ const LH_GATED = ['accessibility', 'best-practices', 'seo']
 const AXE_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']
 const th = JSON.parse(readFileSync(`${root}src/i18n/th.json`, 'utf8'))
 const en = JSON.parse(readFileSync(`${root}src/i18n/en.json`, 'utf8'))
+const guideTh = JSON.parse(readFileSync(`${root}src/features/guide/text/th.json`, 'utf8'))
+const guideEn = JSON.parse(readFileSync(`${root}src/features/guide/text/en.json`, 'utf8'))
+const bothGuide = (key) => new RegExp(`^(${escape(guideTh[key])}|${escape(guideEn[key])})$`)
 /** ชื่อปุ่มได้ทั้งสองภาษา (ไม่ผูกกับภาษาที่เปิดอยู่) */
 const both = (key) => new RegExp(`^(${escape(th[key])}|${escape(en[key])})`)
 function escape(s) {
@@ -206,6 +209,24 @@ async function runAxe(browser) {
     while (await viewTable.count()) await viewTable.first().click()
     await scan('สรุป (มุมมองตาราง)')
 
+    // --- คู่มือ (อังกฤษ): ข้อความยาวกว่าไทย จึงเสี่ยงล้นกว่า ---
+    const openMethod = async (name) => {
+      await click(bothGuide('seg.methods'))
+      await page.locator('main li button').filter({ hasText: name }).first().click()
+      await page.getByRole('heading', { name, level: 2 }).waitFor()
+    }
+    await nav(4)
+    await page.getByRole('heading', { name: bothGuide('title') }).waitFor()
+    await scan('คู่มือ — เลือกให้')
+    await click(bothGuide('seg.methods'))
+    await scan('คู่มือ — วิธีชง (รายการ + เทียบ + ภาพ 3 มิติ)')
+    for (const name of ['Espresso', 'V60', 'Chemex', 'AeroPress', 'French Press', 'Moka Pot', 'Cold Brew']) {
+      await openMethod(name)
+      await scan(`คู่มือ — ${name}`)
+    }
+    await click(bothGuide('seg.gear'))
+    await scan('คู่มือ — อุปกรณ์')
+
     // --- เลือกสูตร/เทคนิค (ภาษาไทย) + ภาพหน้าจอเต็มหน้าเก็บใน .audit/ ให้คนดูด้วยตา ---
     const shot = (name) => page.screenshot({ path: `${OUT_DIR}/${colorScheme}-${name}.png`, fullPage: true })
     const pickRecipe = async (method, recipeId) => {
@@ -217,6 +238,16 @@ async function runAxe(browser) {
     await page.evaluate(() => localStorage.removeItem('brewlog.assistant.session'))
     await page.reload()
     await page.locator('nav').waitFor()
+    await nav(4)
+    await page.getByRole('heading', { name: bothGuide('title') }).waitFor()
+    await scan('คู่มือ — เลือกให้ (ไทย)')
+    await shot('guide-choose')
+    await openMethod('V60')
+    await scan('คู่มือ — V60 (ไทย)')
+    await shot('guide-v60')
+    await click(bothGuide('seg.gear'))
+    await scan('คู่มือ — อุปกรณ์ (ไทย)')
+    await shot('guide-gear')
     await nav(0)
     await pickRecipe('espresso', 'espresso-lever')
     await shot('recipe-espresso-lever')
@@ -298,7 +329,11 @@ async function runPwa(browser) {
   for (let i = 0; i < 4; i++) await page.locator('nav button').nth(i).click()
   await page.waitForTimeout(800)
   const insightsOk = await page.locator('main h2, main h3').count()
-  check(insightsOk > 0, 'ปิดเน็ต: เปิดครบ 4 แท็บ (รวมก้อนกราฟที่โหลดทีหลัง)')
+  check(insightsOk > 0, 'ปิดเน็ต: เปิดแท็บเดิมครบ (รวมก้อนกราฟที่โหลดทีหลัง)')
+  await page.locator('nav button').nth(4).click()
+  await page.getByRole('button', { name: bothGuide('seg.methods') }).click()
+  await page.locator('main li button').first().click()
+  check(await page.locator('main figure svg').count(), 'ปิดเน็ต: คู่มือเปิดได้พร้อมภาพเคลื่อนไหว')
   check(!failed.length, `ปิดเน็ต: ไม่มีไฟล์ที่โหลดไม่ได้${failed.length ? ` (${failed.join(', ')})` : ''}`)
   await context.close()
 }

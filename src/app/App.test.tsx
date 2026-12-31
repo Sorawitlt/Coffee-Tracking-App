@@ -22,10 +22,10 @@ async function seedBeanCreated(daysOld: number) {
 }
 
 describe('App', () => {
-  it('แสดงแท็บหลัก 4 แท็บ และสลับได้', async () => {
+  it('แสดงแท็บหลัก 5 แท็บ และสลับได้', async () => {
     render(<App />)
     const nav = screen.getByRole('navigation', { name: 'เมนูหลัก' })
-    expect(within(nav).getAllByRole('button')).toHaveLength(4)
+    expect(within(nav).getAllByRole('button')).toHaveLength(5)
     await userEvent.click(within(nav).getByRole('button', { name: /เมล็ด/ }))
     expect(within(nav).getByRole('button', { name: /เมล็ด/ })).toHaveAttribute('aria-current', 'page')
   })

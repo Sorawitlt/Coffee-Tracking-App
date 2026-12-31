@@ -24,7 +24,7 @@ Installing makes it open like a normal app, work offline, and **lowers the risk 
 
 ## 2. Get started in 3 steps
 
-**Bottom menu:** ☕ Brew · 📖 Log · 🫘 Beans · 📊 Insights\
+**Bottom menu:** ☕ Brew · 📖 Log · 🫘 Beans · 📊 Insights · 🧭 Guide\
 **Top right:** 🌐 language (ไทย/English) · 🌓 theme · 💾 My data
 
 1. **Add beans** — 🫘 Beans → **+ Add beans**. Enter name, roast date and bag weight (add the price to see cost per cup).
@@ -40,7 +40,7 @@ Installing makes it open like a normal app, work offline, and **lowers the risk 
 
 | Part | What's in it | Where it's used |
 |------|--------------|-----------------|
-| **Gear**, 43 models | Grinders (e.g. DF64 Gen 2, Niche Zero, Comandante C40, 1Zpresso, Baratza, Fellow) · brewers & espresso (e.g. Flair 58 Plus 2, Hario V60, AeroPress, Gaggia, La Marzocco) · kettles · scales · filters | Gear form → auto-fill + spec card |
+| **Gear**, 44 models | Grinders (e.g. DF64 Gen 2, Niche Zero, Comandante C40, 1Zpresso, Baratza, Fellow) · brewers & espresso (e.g. Flair 58 Plus 2, Hario V60, AeroPress, Gaggia, La Marzocco) · kettles · scales · filters | Gear form → auto-fill + spec card |
 | **Maker's recommended grind** | Only where the maker publishes it (e.g. Comandante: espresso 7–13 clicks) | Brew form → under "Grind setting" you see "Maker suggests …" for the chosen method |
 | **Varieties** | International, from World Coffee Research (Typica, Bourbon, Geisha …) + Thai varieties from the Department of Agriculture (Chiang Mai 80, Chumphon 2 …) | Bean form → "Variety" suggestions |
 | **Origins** | Producing countries + Thai origins (e.g. Chiang Rai – Doi Chaang / Doi Tung, per the GI register) | Bean form → "Origin" suggestions |
@@ -52,7 +52,15 @@ Installing makes it open like a normal app, work offline, and **lowers the risk 
 - **No roaster list** — roasters change too often to keep accurate. The "Roaster" field suggests names you entered before.
 - Full list with links: [docs/CATALOG.md](CATALOG.md)
 
-### 2.2 Choose a recipe / technique
+### 2.2 Not sure how to brew? (🧭 Guide)
+
+- **Choose:** pick a bag, the taste you want and how you drink it. The app suggests a method with its reasons, starting values and an alternative.
+- **Methods:** taste, pros and cons, step-by-step animation, videos (online only) and sources for all 9 methods.
+- **Gear:** starting grind settings for your grinders, and what is or isn't worth buying.
+
+> Add your gear and roast levels, and rate your brews, to get better suggestions. They come from written rules, not AI.
+
+### 2.3 Choose a recipe / technique
 
 Below the method there is a **Recipe / technique** field. Picking one fills in coffee, water, temperature and steps (if you've brewed that recipe before, you get your last values for it).
 
