@@ -51,6 +51,12 @@ describe('ข้อความของเมนู', () => {
   })
 })
 
+it('ตัวเลขกับหน่วยไม่แยกบรรทัด', () => {
+  const dt = createDrinkT('en')
+  expect(dt('st.whiskWater', { hotWater: 60, temp: 80 })).toBe('Add 60\u00a0g of water at 80\u00a0°C')
+  expect(dt('r.fill', { ml: 250, pct: 70 })).toContain('250\u00a0ml')
+})
+
 it('ทุกคำแนะนำที่ให้ค่าใหม่ บอกตัวเลขที่เปลี่ยนได้อย่างน้อย 1 รายการ', () => {
   const dt = createDrinkT('th')
   for (const spec of DRINKS_MENU) {

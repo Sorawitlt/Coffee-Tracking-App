@@ -139,6 +139,9 @@ async function runAxe(browser) {
       const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
       const label = `[${colorScheme}] ${name}`
       if (dark !== (colorScheme === 'dark')) fail(`${label}: ธีมไม่ตามการตั้งค่าเครื่อง (dark=${dark})`)
+      // ข้อความในปุ่มตัวเลือกล้นขอบปุ่ม (หน้าไม่ล้น จึงไม่ถูกจับด้วยข้อบน)
+      const clipped = await page.evaluate(() => [...document.querySelectorAll('fieldset button')].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent))
+      if (clipped.length) fail(`${label}: ข้อความล้นปุ่ม ${clipped.join(', ')}`)
       if (overflow > 0) fail(`${label}: ล้นแนวนอน ${overflow}px`)
       if (!violations.length) return pass(label)
       for (const v of violations) {

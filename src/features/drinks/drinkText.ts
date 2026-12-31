@@ -1,5 +1,5 @@
 import {
-  DRINK_SOURCES as S, getDrink, planDrink,
+  DRINK_SOURCES as S, SYRUP_PER_SUGAR, getDrink, planDrink,
   type DrinkAdviceKind, type DrinkPlan, type DrinkSettings, type DrinkSpec, type DrinkTaste, type PartId,
 } from '../../domain/drinks'
 import type { RecipeSource } from '../../domain/recipeSources'
@@ -28,8 +28,7 @@ export function stepParams(spec: DrinkSpec, plan: DrinkPlan, s: DrinkSettings, d
     steeps: (plan.steeps ?? []).join(', '),
     rinse: plan.rinseSec ?? 0,
     growth: Math.round(((spec.growth ?? 1) - 1) * 20) * 5,
-    // น้ำเชื่อม 1:1 มีน้ำตาลครึ่งหนึ่ง
-    syrup: formatGrams((plan.amounts.sugar ?? 0) * 2),
+    syrup: formatGrams((plan.amounts.sugar ?? 0) * SYRUP_PER_SUGAR),
   }
 }
 
@@ -48,9 +47,9 @@ export function changesBetween(spec: DrinkSpec, before: DrinkSettings, after: Dr
   const add = (label: string, from: number | undefined, to: number | undefined, show: (n: number) => string) => {
     if (from !== to) out.push({ label, from: show(from ?? 0), to: show(to ?? 0) })
   }
-  const g = (n: number) => `${formatGrams(n)} g`
+  const g = (n: number) => `${formatGrams(n)}\u00a0g`
   if (after.chilled && !before.chilled) out.push({ label: dt('p.water'), to: dt('diff.chilled') })
-  add(dt('diff.size'), before.sizeMl, after.sizeMl, (n) => `${n} ml`)
+  add(dt('diff.size'), before.sizeMl, after.sizeMl, (n) => `${n}\u00a0ml`)
   if (spec.base === 'espresso') add(dt('diff.shotYield'), before.shotYieldG, after.shotYieldG, g)
   if (before.shots !== after.shots) add(dt('c.shots'), before.shots, after.shots, String)
   for (const part of DIFF_PARTS) {
@@ -58,7 +57,7 @@ export function changesBetween(spec: DrinkSpec, before: DrinkSettings, after: Dr
     if (part === 'coffee' && spec.base === 'espresso') continue
     add(partName(part, after, dt), a.amounts[part], b.amounts[part], g)
   }
-  add(dt('diff.temp'), a.tempC, b.tempC, (n) => `${formatGrams(n)} °C`)
+  add(dt('diff.temp'), a.tempC, b.tempC, (n) => `${formatGrams(n)}\u00a0°C`)
   add(dt('diff.steep'), a.steeps?.[0], b.steeps?.[0], formatDuration)
   return out
 }

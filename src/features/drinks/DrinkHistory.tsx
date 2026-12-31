@@ -31,9 +31,9 @@ export function DrinkHistory({ spec, logs, beans, onUse }: {
           const bean = log.beanId && beans.find((b) => b.id === log.beanId)?.name
           return (
             <li key={log.id} className="space-y-1 py-3 first:pt-0 last:pb-0">
-              <p className="text-sm text-stone-600 dark:text-stone-400">{when}{bean && ` · ${bean}`} · {log.settings.sizeMl} ml</p>
+              <p className="text-sm text-stone-600 dark:text-stone-400">{when}{bean && ` · ${bean}`} · {log.settings.sizeMl}{'\u00a0'}ml</p>
               <p className="text-sm tabular-nums">
-                {SUMMARY_PARTS.filter((p) => log.amounts[p] && !(p === 'coffee' && log.amounts.shot)).map((p) => `${partName(p, log.settings, dt)} ${formatGrams(log.amounts[p]!)} g`).join(' · ')}
+                {SUMMARY_PARTS.filter((p) => log.amounts[p] && !(p === 'coffee' && log.amounts.shot)).map((p) => `${partName(p, log.settings, dt)} ${formatGrams(log.amounts[p]!)}\u00a0g`).join(' · ')}
               </p>
               {log.taste && (
                 <p className="font-medium">

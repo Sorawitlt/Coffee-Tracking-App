@@ -217,7 +217,8 @@ export function adviseDrink(
         if (base !== 'fine') return [fixCoffee({ balance: 1 }), weaker(), sweet(1)]
         return [spec.growth ? tip('milk', 'coolerMilk') : [], weaker(), espresso ? shotYield(-4) : []]
       case 'weak':
-        if (base === 'same') return [...(espresso ? [shotYield(-4), changeShots(1)] : [fixCoffee({ body: -1 })]), stronger()]
+        // ดริป: เพิ่มผงคือการแก้ที่ตัวกาแฟอยู่แล้ว และขยับมากพอให้ชิมออก (ขั้นของ Dial-in เล็กกว่า 8%)
+        if (base === 'same' && spec.base !== 'filter') return [...(espresso ? [shotYield(-4), changeShots(1)] : [fixCoffee({ body: -1 })]), stronger()]
         return [stronger(), espresso ? changeShots(1) : []]
       case 'watery':
         return [chillWater(), tip('ice', 'bigIce'), stronger()]

@@ -11,7 +11,9 @@ export type DrinkT = (key: DrinkKey, params?: MessageParams) => string
 
 const DICTS: Record<Language, Record<string, string>> = { th, en }
 
-export const createDrinkT = (lang: Language): DrinkT => (key, params) => translate(DICTS[lang], th, key, params)
+/** ตัวเลขกับหน่วยติดกันเสมอ ไม่ให้ "g" ตกไปอยู่บรรทัดใหม่ตัวเดียว */
+export const createDrinkT = (lang: Language): DrinkT =>
+  (key, params) => translate(DICTS[lang], th, key, params).replace(/(\d) (?=(?:g|ml|°C)(?![a-z]))/g, '$1\u00a0')
 
 export function useDrinkT(): DrinkT {
   const { lang } = useI18n()

@@ -175,6 +175,20 @@ describe('planSteps', () => {
     expect([...used].sort()).toEqual([...STEP_KEYS].sort())
   })
 
+  it('มัทฉะลาเต้ร้อน: เทมัทฉะลงแก้วก่อนเทนม · เมนูเย็นที่ไม่มีของร้อนใช้น้ำเชื่อม และตาชั่งนับน้ำเชื่อมด้วย', () => {
+    const stepsOf = (id: DrinkId, sweet: 0 | 1) => planSteps(getDrink(id), plan(id, { sweet }), settingsOf(id, { sweet }))
+    const latte = stepsOf('matchaLatte', 0)
+    expect(latte.map((x) => x.key)).toEqual(['sift', 'whiskWater', 'whisk', 'matchaCup', 'foamMilk', 'pourMilk'])
+    expect(latte.at(-1)!.scaleG).toBe(198)
+    for (const id of ['coldBrewIced', 'dirty'] as const) {
+      const sweet = stepsOf(id, 1)
+      expect(sweet.map((x) => x.key)).toContain('syrup')
+      expect(sweet.map((x) => x.key)).not.toContain('sugarStir')
+      const last = (list: typeof sweet) => list.filter((x) => x.scaleG !== undefined).at(-1)!.scaleG!
+      expect(last(sweet)).toBeCloseTo(last(stepsOf(id, 0)) + plan(id, { sweet: 1 }).amounts.sugar! * 2, 1)
+    }
+  })
+
   it('เลขตาชั่งสะสมจบที่ผลรวมของทุกอย่างในแก้ว', () => {
     for (const id of ['icedAmericano', 'icedLatte', 'coldBrewIced', 'esYen', 'icedMatchaLatte'] as const) {
       const s = settingsOf(id, { sweet: id === 'esYen' ? 3 : 0 })
@@ -247,6 +261,16 @@ describe('adviseDrink', () => {
           if (hasIce(spec, s) && adviseDrink(spec, s, 'notCold').kind !== 'moreIce') stuck.push(`${spec.id} ${ml} notCold`)
         }
     expect(stuck).toEqual([])
+  })
+
+  it('ดริปเย็นจืด แม้กาแฟเปล่าก็บาง: เพิ่มผงกาแฟอย่างน้อย 8% ทุกขนาด', () => {
+    const spec = getDrink('icedFilter')
+    for (const ml of spec.sizes) {
+      const s = withSize(spec, defaultSettings(spec), ml)
+      const a = adviseDrink(spec, s, 'weak', 'same')
+      expect(a.kind).toBe('moreCoffee')
+      expect(planDrink(spec, a.next!).amounts.coffee! / planDrink(spec, s).amounts.coffee!).toBeGreaterThanOrEqual(1.08)
+    }
   })
 
   it('อเมริกาโนเย็นจืด: ลดน้ำ น้ำแข็งเท่าเดิม · ลาเต้เย็น 650 ml เข้มไป: เพิ่มนมมากพอให้ชิมออก', () => {

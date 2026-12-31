@@ -16,7 +16,7 @@ export function Options<T extends string | number | boolean>({ label, options, v
             type="button"
             aria-pressed={o.value === value}
             onClick={() => onChange(o.value)}
-            className="min-h-12 rounded-xl border border-stone-300 bg-white px-1 text-sm font-semibold leading-tight text-stone-800 hover:bg-stone-100 aria-pressed:border-amber-700 aria-pressed:bg-amber-100 aria-pressed:text-amber-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700 dark:aria-pressed:border-amber-500 dark:aria-pressed:bg-amber-950 dark:aria-pressed:text-amber-200"
+            className={`min-h-12 rounded-xl border border-stone-300 bg-white ${options.length > 4 ? 'px-0.5' : 'px-1'} text-sm font-semibold leading-tight text-stone-800 hover:bg-stone-100 aria-pressed:border-amber-700 aria-pressed:bg-amber-100 aria-pressed:text-amber-900 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-100 dark:hover:bg-stone-700 dark:aria-pressed:border-amber-500 dark:aria-pressed:bg-amber-950 dark:aria-pressed:text-amber-200`}
           >
             {o.label}
           </button>

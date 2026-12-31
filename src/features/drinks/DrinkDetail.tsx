@@ -203,7 +203,7 @@ export function DrinkDetail({ id, beanId: initialBean, beans, brews, gear, logs,
       </Card>
 
       <Card title={dt('s.title')}>
-        {steps.some((x) => x.scaleG !== undefined) && <p className="text-sm text-stone-600 dark:text-stone-400">{dt('s.scaleHint')}</p>}
+        {steps.some((x) => x.scaleG !== undefined) && <p className="text-sm text-stone-600 dark:text-stone-400">{dt(spec.build === 'icedFilter' ? 's.scaleHintJug' : 's.scaleHint')}</p>}
         <ol className="space-y-2">
           {steps.map((x, i) => (
             <li key={x.key} className="flex gap-3">
