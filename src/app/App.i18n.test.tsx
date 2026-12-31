@@ -107,7 +107,7 @@ describe('สลับภาษา', () => {
     await user.click(screen.getByRole('button', { name: SWITCH_EN }))
     expect(await screen.findByRole('navigation', { name: 'Main menu' })).toBeInTheDocument()
     expect(document.documentElement.lang).toBe('en')
-    expect(within(nav()).getAllByRole('button').map((b) => b.textContent)).toEqual(['☕Brew', '📖Log', '🫘Beans', '📊Insights'])
+    expect(within(nav()).getAllByRole('button').map((b) => b.textContent)).toEqual(['☕Brew', '📖Log', '🫘Beans', '📊Insights', '🧭Guide'])
     await waitFor(async () => expect((await getSettings()).language).toBe('en'))
     expect(localStorage.getItem(LANGUAGE_CACHE_KEY)).toBe('en')
 
@@ -317,6 +317,21 @@ describe('โหมดอังกฤษ — ไม่มีข้อควา�
     const file = new File(['not json'], 'x.json', { type: 'application/json' })
     await user.upload(screen.getByLabelText('Backup file (.json)'), file)
     expect(await screen.findByRole('alert')).toHaveTextContent("Can't read the file")
+    expectNoThai()
+  })
+
+  it('แท็บคู่มือ: เลือกให้ · วิธีชง (รายการ/รายละเอียด) · อุปกรณ์', async () => {
+    const user = await openEnglishApp()
+    await tab(user, /Guide/)
+    expect(await screen.findByRole('heading', { name: 'Brewing guide' }, { timeout: 5000 })).toBeInTheDocument()
+    expectNoThai()
+    await user.click(screen.getByRole('button', { name: 'Methods' }))
+    expectNoThai()
+    // วิดีโอภาษาไทยแสดงชื่อจริงของคลิปเสมอ จึงตรวจวิธีที่มีแต่คลิปอังกฤษ
+    await user.click(screen.getAllByRole('button', { name: /^Espresso/ })[0])
+    expect(await screen.findByRole('heading', { name: 'Espresso', level: 2 })).toBeInTheDocument()
+    expectNoThai()
+    await user.click(screen.getByRole('button', { name: 'Gear' }))
     expectNoThai()
   })
 

@@ -3,7 +3,7 @@
 > ⚙️ ไฟล์นี้**สร้างอัตโนมัติ**จาก `src/domain/catalog/` — ห้ามแก้มือ · Generated file, do not edit by hand.
 > อัปเดต: `UPDATE_CATALOG_DOC=1 npx vitest run src/domain/catalog` (ถ้าไม่อัปเดต `npm test` จะไม่ผ่าน)
 
-ตรวจสอบล่าสุด · Last verified: **2026-12-31** · อุปกรณ์ 43 รุ่น · สายพันธุ์ 16 · แหล่งปลูก 31
+ตรวจสอบล่าสุด · Last verified: **2026-12-31** · อุปกรณ์ 44 รุ่น · สายพันธุ์ 16 · แหล่งปลูก 31
 
 ## หลักการความถูกต้อง · Accuracy rules
 
@@ -16,14 +16,14 @@
 
 | ชนิดแหล่งอ้างอิง · Source kind | จำนวนการอ้างอิง · Citations |
 |---|---|
-| ผู้ผลิต / Manufacturer | 72 |
+| ผู้ผลิต / Manufacturer | 73 |
 | หน่วยงาน / Institution | 50 |
 | ร้านค้า / Retailer | 0 |
 | ชุมชนผู้ใช้ / Community | 2 |
 
 ## อุปกรณ์ · Gear
 
-### เครื่องบด · Grinders (14)
+### เครื่องบด · Grinders (15)
 
 | รุ่น · Model | สเปก · Specs | สเกลในแอป · App scale | ผู้ผลิตแนะนำ · Maker guide | อ้างอิง · Sources |
 |---|---|---|---|---|
@@ -41,6 +41,7 @@
 | **1Zpresso ZP6 Special**<br><sub>`1zpresso-zp6-special`</sub> | manual · 48 mm burr · stepped · 90 clicks/rotation · 22 µm/click · notes: countClicks | — | — | [1](https://1zpresso.coffee/product/zp6-special/) manufacturer<br>[2](https://1zpresso.coffee/manual-k-en/) manufacturer |
 | **KINGrinder K6**<br><sub>`kingrinder-k6`</sub> | manual · 48 mm burr · stepped · 60 clicks/rotation · 16 µm/click · notes: countClicks | — | — | [1](https://www.kingrinder.com/store/products/k6) manufacturer<br>[2](https://www.kingrinder.com/blog/comp-k4-k6) manufacturer |
 | **TIMEMORE Chestnut C3S**<br><sub>`timemore-chestnut-c3s`</sub> | manual · conical 38 mm burr · stepped · notes: countClicks | — | — | [1](https://www.timemore.com/products/c3-series) manufacturer |
+| **TIMEMORE Chestnut S3**<br><sub>`timemore-chestnut-s3`</sub> | manual · stepped · 15 µm/click · notes: countClicks | — | espresso: 1–15<br>moka: 5–20<br>v60/kalita/flatBottom/chemex: 50–80<br>frenchPress: 80–90 | [1](https://www.timemore.com/collections/em5/products/timemore-manual-coffee-grinder-chestnut-s3) manufacturer |
 
 ### อุปกรณ์ชง & เครื่อง Espresso · Brewers & espresso (20)
 

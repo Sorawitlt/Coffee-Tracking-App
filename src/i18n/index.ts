@@ -35,15 +35,23 @@ export function isLanguage(value: unknown): value is Language {
   return value === 'th' || value === 'en'
 }
 
+/** แปลคีย์เดียวจากพจนานุกรมที่ให้มา (`fallback` = ภาษาไทย) — ใช้ร่วมกับพจนานุกรมแยกของคู่มือชงกาแฟ */
+export function translate(
+  dict: Record<string, string>,
+  fallback: Record<string, string>,
+  key: string,
+  params?: MessageParams,
+): string {
+  let text: string | undefined
+  if (params?.n === 1) text = dict[`${key}_one`]
+  text ??= dict[key] ?? fallback[key] ?? key
+  if (!params) return text
+  return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole))
+}
+
 export function createT(lang: Language): TFunction {
   const dict = DICTS[lang]
-  return (key, params) => {
-    let text: string | undefined
-    if (params?.n === 1) text = dict[`${key}_one`]
-    text ??= dict[key] ?? (th as Record<string, string>)[key] ?? key
-    if (!params) return text
-    return text.replace(/\{(\w+)\}/g, (whole, name: string) => (name in params ? String(params[name]) : whole))
-  }
+  return (key, params) => translate(dict, th, key, params)
 }
 
 /** ตัวแปลภาษาไทย — ค่าเริ่มต้นของฟังก์ชันล้วน (pure) ที่รับ `t` เป็นพารามิเตอร์ */
