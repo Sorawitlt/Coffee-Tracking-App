@@ -4,6 +4,8 @@ import BeansPage from '../features/beans/BeansPage'
 import LogPage from '../features/brew/LogPage'
 import { BackupBanner, useBackupReminder } from '../features/export/BackupBanner'
 import DataPage from '../features/export/DataPage'
+import { DriveStrip } from '../features/export/drive/DriveStrip'
+import { needsDriveTap, useDrive, useDriveWatch } from '../features/export/drive/useDrive'
 import { I18nProvider, useT } from '../i18n/I18nProvider'
 import { LanguageSwitch } from '../components/LanguageSwitch'
 import { ThemeSwitch } from '../components/ThemeSwitch'
@@ -38,6 +40,8 @@ function AppShell() {
   /** เปิดคู่มือที่ส่วน "เมนู" เลย */
   const [guideMenu, setGuideMenu] = useState(false)
   const reminder = useBackupReminder()
+  const drive = useDrive()
+  useDriveWatch()
   const goTab = (id: TabId) => {
     setTab(id)
     setDataOpen(false)
@@ -87,7 +91,12 @@ function AppShell() {
       {/* tabIndex -1: ให้ลิงก์ข้ามย้ายโฟกัสมาที่นี่ได้ (ไม่อยู่ในลำดับ Tab ปกติ) */}
       <main id="main" tabIndex={-1} className="flex-1 p-4 focus:outline-none">
         {/* ไม่แสดงบนแท็บ "ชง" เพื่อไม่ดันตัวจับเวลา — ที่นั่นเตือนด้วยจุดแดงที่ปุ่มข้อมูลแทน */}
-        {!dataOpen && tab !== 'brew' && <BackupBanner reminder={reminder} onOpen={() => setDataOpen(true)} />}
+        {/* ใช้ Drive อยู่และมีของค้าง = ชวนสำรองขึ้น Drive แทนแบนเนอร์ไฟล์ (ไม่แสดงซ้อนกัน) */}
+        {!dataOpen && tab !== 'brew' && (needsDriveTap(drive) ? (
+          <DriveStrip view={drive} onOpen={() => setDataOpen(true)} />
+        ) : (
+          <BackupBanner reminder={reminder} onOpen={() => setDataOpen(true)} />
+        ))}
         {/* ติดตั้งไว้ตลอด: ถ้ากำลังจับเวลาอยู่ เสียงเตือนและกันจอดับต้องทำงานต่อแม้สลับไปแท็บอื่น */}
         <AssistantPage active={tab === 'brew' && !dataOpen} onGoToBeans={() => goTab('beans')} request={brewRequest} onAskGuide={askGuide} onAskMenu={askMenu} />
         {dataOpen ? (

@@ -40,5 +40,7 @@ export default defineConfig({
     environment: 'jsdom',
     setupFiles: ['./src/test-setup.ts'],
     css: false,
+    // เทสต์ไม่ขึ้นกับค่าใน .env — ส่วน Google Drive เปิดเองในเทสต์ที่ต้องใช้ (vi.stubEnv)
+    env: { VITE_GOOGLE_CLIENT_ID: '' },
   },
 })

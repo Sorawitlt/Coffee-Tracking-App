@@ -143,12 +143,23 @@ Below the method there is a **Recipe / technique** field. Picking one fills in c
 | You want to | Do this |
 |-------------|---------|
 | **Back up** | **⬇️ Download backup file** (.json) → keep it in Google Drive / OneDrive. Reminder every 2 weeks (red dot on 💾). |
+| **Back up to Google Drive** | **☁️ Back up to Drive** → sign in with your own Google account (see 7.1). |
 | **Move to a new device** | Old device: download backup → New device: **Restore data** and choose that file. |
 | **Analyze in Excel** | **Export CSV** → double-click to open in Excel (Thai text displays correctly). |
 | **Use in Google Sheets** | Export CSV → Google Sheets: **File → Import → Upload**. |
 | **Gear register / ERP** | **⚙️ Gear (.csv)** has separate `brand`, `model` and `catalog_id` columns → use it as an asset register or map it to material codes in an ERP (e.g. SAP). The brews file has `grinder_id` and `brewer_id` to join on, and `recipe_id` for the recipe used. |
 
 > ⚠️ Restore **replaces** all data on that device — use **Back up current data first** before confirming.
+
+### 7.1 Google Drive
+
+> Shown only after the app owner has [set up Google](GOOGLE_DRIVE_SETUP.md). If you don't see it, file backups work as usual.
+
+- **Files live in a `Brew Log` folder** in your own Drive; you can open or download them. The app only sees files it created.
+- **New device:** 💾 → **Restore from Drive** → choose a backup → confirm. If that device has data without a copy, the app backs it up first.
+- **Automatic backup** runs only while the app is open and online. Google signs you in for about 1 hour at a time; after that the app asks for one tap when there's new data (once a day at most). **Nothing can be backed up while the app is closed.**
+- **Two devices:** each has its own files and never overwrites the other's, but the data is **not merged** — you use one or the other.
+- The last 30 backups per device are kept; older ones go to Drive's trash.
 
 ---
 
@@ -162,10 +173,10 @@ Community-sourced values (e.g. the DF64 0–90 dial) carry a ⚠️ note. Specs 
 Enter brand and model yourself; everything works as before (except the spec card and the maker's grind range).
 
 **Where is my data stored? Is it private?**
-**Only on your device.** Nothing is sent to a server and there is no account — so back up regularly.
+**On your device.** Nothing is sent to an app server and there is no account — so back up regularly. If you turn on Google Drive, copies go only to your own Drive.
 
 **Does it sync between devices?**
-Not automatically (no cloud sync yet). Use backup + Restore to move data.
+Not automatically (no cloud sync yet). Use Google Drive or a backup file + Restore to move data.
 
 **Can data be lost?**
 Yes, if you clear browser data, or use Safari on iPhone/iPad **without adding it to the Home Screen** and don't open it for a long time.
