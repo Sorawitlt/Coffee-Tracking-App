@@ -63,6 +63,8 @@ export interface BrewFormProps {
   onGoToBeans: () => void
   /** mode `start`: เปิดคู่มือให้ช่วยเลือกวิธีสำหรับถุงที่เลือกอยู่ */
   onAskGuide?: (beanId?: string) => void
+  /** mode `start`: เปิดเมนูเย็น/นม/มัทฉะ/ชา สำหรับถุงที่เลือกอยู่ */
+  onAskMenu?: (beanId?: string) => void
 }
 
 export interface BrewFormPrefill {
@@ -106,7 +108,7 @@ function stepsFor(method: Method) {
 
 const withUnit = (v: number | undefined, unit: string) => (v === undefined ? '—' : `${formatGrams(v)}${unit}`)
 
-function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBeans, onAskGuide, beans, gear, brews, recipes, defaultMethod }: InnerProps) {
+function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBeans, onAskGuide, onAskMenu, beans, gear, brews, recipes, defaultMethod }: InnerProps) {
   const { t, locale } = useI18n()
   const activeBeans = beans.filter((b) => !b.archived)
   const grinders = gear.filter((g) => g.type === 'grinder')
@@ -129,7 +131,7 @@ function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBe
       const recipe = resolveRecipe(recipes, initial.method, initial.recipeId)
       const r = buildDraft({ method: initial.method, beanId: beanId || undefined, brews, recipe, onlyRecipe: true })
       const tempC = r.source === 'recipe' ? (initial.tempC ?? r.draft.tempC) : r.draft.tempC
-      return { values: draftToForm({ ...r.draft, tempC }, beanId, new Date()), reference: r.reference, source: r.source }
+      return { values: draftToForm({ ...r.draft, tempC, ...initial.amounts }, beanId, new Date()), reference: r.reference, source: r.source }
     }
     const method = prefill?.values.method ?? pickDefaultMethod(brews, defaultMethod)
     const beanId = prefill?.values.beanId ?? pickDefaultBeanId(activeBeans, brews) ?? ''
@@ -295,6 +297,7 @@ function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBe
           <p className="mt-2 font-medium">{t('brew.form.needBeans')}</p>
           <Button variant="primary" className="mt-4" onClick={onGoToBeans}>{t('brew.form.goAddBeans')}</Button>
         </div>
+        {mode === 'start' && onAskMenu && <Button className="w-full text-left text-sm" onClick={() => onAskMenu()}>{t('brew.form.askMenu')}</Button>}
         {mode !== 'start' && <Button className="w-full" onClick={() => onDone()}>{t('brew.form.back')}</Button>}
       </div>
     )
@@ -353,6 +356,11 @@ function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBe
       {mode === 'start' && onAskGuide && (
         <Button variant="ghost" className="-my-2 w-full text-left text-sm" onClick={() => onAskGuide(values.beanId || undefined)}>
           {t('brew.form.askGuide')}
+        </Button>
+      )}
+      {mode === 'start' && onAskMenu && (
+        <Button className="w-full text-left text-sm" onClick={() => onAskMenu(values.beanId || undefined)}>
+          {t('brew.form.askMenu')}
         </Button>
       )}
 

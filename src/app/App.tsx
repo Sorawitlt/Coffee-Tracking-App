@@ -35,15 +35,23 @@ function AppShell() {
   const [brewRequest, setBrewRequest] = useState<BrewRequest>()
   /** ถุงที่กำลังเลือกอยู่ในฟอร์มชงตอนกด "ให้แอปช่วยเลือก" */
   const [guideBeanId, setGuideBeanId] = useState<string>()
+  /** เปิดคู่มือที่ส่วน "เมนู" เลย */
+  const [guideMenu, setGuideMenu] = useState(false)
   const reminder = useBackupReminder()
   const goTab = (id: TabId) => {
     setTab(id)
     setDataOpen(false)
     setGuideBeanId(undefined)
+    setGuideMenu(false)
   }
   const askGuide = (beanId?: string) => {
     goTab('guide')
     setGuideBeanId(beanId)
+  }
+  const askMenu = (beanId?: string) => {
+    askGuide(beanId)
+    setGuideMenu(true)
+    window.scrollTo?.(0, 0)
   }
   const brewFromGuide = (request: BrewRequest) => {
     setBrewRequest({ ...request })
@@ -81,7 +89,7 @@ function AppShell() {
         {/* ไม่แสดงบนแท็บ "ชง" เพื่อไม่ดันตัวจับเวลา — ที่นั่นเตือนด้วยจุดแดงที่ปุ่มข้อมูลแทน */}
         {!dataOpen && tab !== 'brew' && <BackupBanner reminder={reminder} onOpen={() => setDataOpen(true)} />}
         {/* ติดตั้งไว้ตลอด: ถ้ากำลังจับเวลาอยู่ เสียงเตือนและกันจอดับต้องทำงานต่อแม้สลับไปแท็บอื่น */}
-        <AssistantPage active={tab === 'brew' && !dataOpen} onGoToBeans={() => goTab('beans')} request={brewRequest} onAskGuide={askGuide} />
+        <AssistantPage active={tab === 'brew' && !dataOpen} onGoToBeans={() => goTab('beans')} request={brewRequest} onAskGuide={askGuide} onAskMenu={askMenu} />
         {dataOpen ? (
           <DataPage onClose={() => setDataOpen(false)} />
         ) : tab === 'beans' ? (
@@ -94,7 +102,7 @@ function AppShell() {
           </Suspense>
         ) : tab === 'guide' ? (
           <Suspense fallback={null}>
-            <GuidePage beanId={guideBeanId} onBrew={brewFromGuide} />
+            <GuidePage beanId={guideBeanId} startAt={guideMenu ? 'menu' : undefined} onBrew={brewFromGuide} />
           </Suspense>
         ) : null}
       </main>

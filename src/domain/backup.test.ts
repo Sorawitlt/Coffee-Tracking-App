@@ -64,7 +64,7 @@ describe('buildBackup', () => {
   it('ใส่ตัวระบุแอป เวอร์ชันฟอร์แมต และเวลาที่สำรอง', () => {
     const b = buildBackup(source, EXPORTED_AT)
     expect(b.app).toBe(BACKUP_APP)
-    expect(b.formatVersion).toBe(BACKUP_FORMAT_VERSION)
+    expect(b.formatVersion).toBe(1)
     expect(b.exportedAt).toBe(EXPORTED_AT)
   })
 
@@ -99,7 +99,7 @@ describe('parseBackup — ไฟล์ที่ถูกต้อง', () => {
     f.data = { beans: [], gear: [], recipes: [], brews: [] }
     const result = parse(f)
     expect(result.ok).toBe(true)
-    if (result.ok) expect(backupCounts(result.backup)).toEqual({ beans: 0, gear: 0, recipes: 0, brews: 0 })
+    if (result.ok) expect(backupCounts(result.backup)).toEqual({ beans: 0, gear: 0, recipes: 0, brews: 0, drinks: 0 })
   })
 
   it('คงเหลือติดลบได้, อุปกรณ์ที่ถูกลบ (brewerId ไม่มีในไฟล์) ไม่ใช่ข้อผิดพลาด', () => {
@@ -311,7 +311,7 @@ describe('backupReminder', () => {
 
 describe('backupCounts', () => {
   it('นับตามตาราง', () => {
-    expect(backupCounts(buildBackup(source, EXPORTED_AT).data)).toEqual({ beans: 1, gear: 1, recipes: 1, brews: 2 })
+    expect(backupCounts(buildBackup(source, EXPORTED_AT).data)).toEqual({ beans: 1, gear: 1, recipes: 1, brews: 2, drinks: 0 })
   })
 })
 

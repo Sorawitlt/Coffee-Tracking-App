@@ -72,7 +72,7 @@ export function ScaleTable({ method }: { method: Method }) {
 export const formatDay = (date: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 
-export function Sources({ sources, title }: { sources: readonly RecipeSource[]; title: string }) {
+export function Sources({ sources, title, verifiedAt = GUIDE_VERIFIED_AT }: { sources: readonly RecipeSource[]; title: string; verifiedAt?: string }) {
   const { t, locale } = useI18n()
   const gt = useGuideT()
   return (
@@ -85,7 +85,7 @@ export function Sources({ sources, title }: { sources: readonly RecipeSource[]; 
           </li>
         ))}
       </ul>
-      <p className="pb-4 text-xs text-stone-600 dark:text-stone-400">{gt('m.verified', { date: formatDay(GUIDE_VERIFIED_AT, locale) })}</p>
+      <p className="pb-4 text-xs text-stone-600 dark:text-stone-400">{gt('m.verified', { date: formatDay(verifiedAt, locale) })}</p>
     </details>
   )
 }

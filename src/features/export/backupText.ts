@@ -11,6 +11,7 @@ const TABLE_KEY: Record<BackupTable, MessageKey> = {
   gear: 'backup.table.gear',
   recipes: 'backup.table.recipes',
   brews: 'backup.table.brews',
+  drinks: 'backup.table.drinks',
 }
 
 export function backupErrorText(error: BackupError, t: TFunction = tTh): string {
@@ -34,7 +35,7 @@ export function backupErrorText(error: BackupError, t: TFunction = tTh): string 
 
 /** เช่น "3 เมล็ด · 1 อุปกรณ์ · 0 สูตรของฉัน · 42 บันทึกการชง" */
 export function countsText(c: BackupCounts, t: TFunction = tTh): string {
-  return t('backup.counts', { beans: c.beans, gear: c.gear, recipes: c.recipes, brews: c.brews })
+  return t('backup.counts', { beans: c.beans, gear: c.gear, recipes: c.recipes, brews: c.brews }) + (c.drinks ? t('backup.countsDrinks', { n: c.drinks }) : '')
 }
 
 /** เช่น "วันนี้", "3 วันที่แล้ว" */

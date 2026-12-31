@@ -1,0 +1,83 @@
+import {
+  DRINK_SOURCES as S, getDrink, planDrink,
+  type DrinkAdviceKind, type DrinkPlan, type DrinkSettings, type DrinkSpec, type DrinkTaste, type PartId,
+} from '../../domain/drinks'
+import type { RecipeSource } from '../../domain/recipeSources'
+import type { MessageParams } from '../../i18n'
+import { formatDuration, formatGrams } from '../format'
+import type { DrinkT } from './useDrinkT'
+
+/** ชื่อส่วนผสม — น้ำที่เติมเป็น "น้ำเย็น" เฉพาะเมื่อมาจากตู้เย็น */
+export const partName = (part: PartId, s: Pick<DrinkSettings, 'chilled'>, dt: DrinkT): string =>
+  part === 'water' && !s.chilled ? dt('p.waterRoom') : dt(`p.${part}`)
+
+/** อาการ "จืด" ของเมนูนมเรียกว่า "นมกลบกาแฟ" */
+export const tasteLabel = (taste: DrinkTaste, spec: DrinkSpec, dt: DrinkT): string =>
+  taste === 'weak' && spec.family === 'milk' ? dt('t.weakMilk') : dt(`t.${taste}`)
+
+/** ตัวแปรทั้งหมดที่ข้อความขั้นตอนใช้ได้ */
+export function stepParams(spec: DrinkSpec, plan: DrinkPlan, s: DrinkSettings, dt: DrinkT): MessageParams {
+  const grams = Object.fromEntries(Object.entries(plan.amounts).map(([k, g]) => [k, formatGrams(g)]))
+  return {
+    ...grams,
+    dose: formatGrams(s.shotDoseG),
+    yield: formatGrams(s.shotYieldG),
+    times: s.shots > 1 ? dt('s.times', { n: s.shots }) : '',
+    temp: formatGrams(plan.tempC ?? 0),
+    time: formatDuration(plan.steeps?.[0] ?? 0),
+    steeps: (plan.steeps ?? []).join(', '),
+    rinse: plan.rinseSec ?? 0,
+    growth: Math.round(((spec.growth ?? 1) - 1) * 20) * 5,
+    // น้ำเชื่อม 1:1 มีน้ำตาลครึ่งหนึ่ง
+    syrup: formatGrams((plan.amounts.sugar ?? 0) * 2),
+  }
+}
+
+export interface Change {
+  label: string
+  from?: string
+  to: string
+}
+
+const DIFF_PARTS: readonly PartId[] = ['coffee', 'concentrate', 'matcha', 'leaf', 'hotWater', 'brewIce', 'water', 'milk', 'evaporated', 'condensed', 'ice', 'sugar']
+
+/** ส่วนที่เปลี่ยนจากแก้วนี้ไปแก้วหน้า */
+export function changesBetween(spec: DrinkSpec, before: DrinkSettings, after: DrinkSettings, dt: DrinkT): Change[] {
+  const [a, b] = [planDrink(spec, before), planDrink(spec, after)]
+  const out: Change[] = []
+  const add = (label: string, from: number | undefined, to: number | undefined, show: (n: number) => string) => {
+    if (from !== to) out.push({ label, from: show(from ?? 0), to: show(to ?? 0) })
+  }
+  const g = (n: number) => `${formatGrams(n)} g`
+  if (after.chilled && !before.chilled) out.push({ label: dt('p.water'), to: dt('diff.chilled') })
+  add(dt('diff.size'), before.sizeMl, after.sizeMl, (n) => `${n} ml`)
+  if (spec.base === 'espresso') add(dt('diff.shotYield'), before.shotYieldG, after.shotYieldG, g)
+  if (before.shots !== after.shots) add(dt('c.shots'), before.shots, after.shots, String)
+  for (const part of DIFF_PARTS) {
+    // จำนวนกาแฟเปลี่ยนตามจำนวนช็อต ซึ่งบอกไปแล้ว
+    if (part === 'coffee' && spec.base === 'espresso') continue
+    add(partName(part, after, dt), a.amounts[part], b.amounts[part], g)
+  }
+  add(dt('diff.temp'), a.tempC, b.tempC, (n) => `${formatGrams(n)} °C`)
+  add(dt('diff.steep'), a.steeps?.[0], b.steeps?.[0], formatDuration)
+  return out
+}
+
+/** แหล่งของเหตุผลแต่ละข้อ — ไม่มี = หลักจำง่าย */
+export function adviceSource(kind: DrinkAdviceKind, drinkId: DrinkSpec['id']): RecipeSource | undefined {
+  const base = getDrink(drinkId).base
+  switch (kind) {
+    case 'longerShot': return S.coldTaste
+    case 'coolerMilk': return S.milkTemp
+    case 'bigIce': return S.iceSize
+    case 'chillWater': return S.iceHeat
+    case 'gentleWhisk':
+    case 'sift':
+    case 'foam': return S.usucha
+    case 'coolerWater': return base === 'tea' ? S.meiLeaf : undefined
+    case 'shorterSteep': return S.heyChina
+    case 'moreLeaf':
+    case 'longerSteep': return S.meiLeaf
+    default: return undefined
+  }
+}

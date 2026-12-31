@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import type { DrinkLog } from '../domain/drinks'
 import type { Bean, Brew, Gear, Recipe, Settings } from '../domain/types'
 
 /**
@@ -13,6 +14,7 @@ export type BrewLogDB = Dexie & {
   gear: EntityTable<Gear, 'id'>
   recipes: EntityTable<Recipe, 'id'>
   brews: EntityTable<Brew, 'id'>
+  drinks: EntityTable<DrinkLog, 'id'>
   settings: EntityTable<Settings, 'id'>
 }
 
@@ -27,3 +29,6 @@ db.version(1).stores({
   brews: 'id, brewedAt, beanId, method, recipeId, rating, updatedAt, [beanId+brewedAt], [method+brewedAt]',
   settings: 'id',
 })
+
+// ขั้น 16: แก้วที่ทำจาก "เมนู" — เพิ่มตารางเดียว ตารางเดิมไม่ถูกแตะ
+db.version(2).stores({ drinks: 'id, drink, madeAt, beanId, updatedAt' })

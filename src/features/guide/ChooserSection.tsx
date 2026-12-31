@@ -6,6 +6,7 @@ import {
   CUPS, DRINKS, PACES, TASTES, chooseMethod, defaultTaste, flairPreheat, gearModelOf, grindStarts, maxShotG, ownedMethods, restStatus,
   startTempC, tradeOff, type Choice, type Cups, type Drink, type Pace, type Reason, type Taste,
 } from '../../domain/guide'
+import type { DrinkId } from '../../domain/drinks'
 import { METHOD_PROFILES } from '../../domain/methods'
 import { recipeTimeRange } from '../../domain/recipes'
 import { METHODS, type Bean, type Brew, type Gear, type Method, type RoastLevel } from '../../domain/types'
@@ -17,6 +18,7 @@ import { recipeName, timeRangeText } from '../recipe/recipeText'
 import { BrewerDrawing } from './BrewerDrawing'
 import { CHIP, OutLink, Pick } from './parts'
 import { portraitState } from './scenes'
+import { useDrinkT } from '../drinks/useDrinkT'
 import { useGuideT } from './useGuideT'
 
 export interface Answers {
@@ -42,12 +44,14 @@ interface Props {
   /** ถุงที่เลือกให้ก่อน (ถุงของการชงล่าสุด) */
   defaultBeanId?: string
   onRead: (method: Method) => void
+  /** เปิดเมนูที่ทำจากวิธีที่แนะนำ */
+  onDrink: (drink: DrinkId, beanId?: string) => void
   onBrew: (request: BrewRequest) => void
 }
 
 const ROASTS: readonly RoastLevel[] = ['light', 'mediumLight', 'medium', 'mediumDark', 'dark']
 
-export function ChooserSection({ answers, onAnswers, beans, brews, gear, defaultBeanId, onRead, onBrew }: Props) {
+export function ChooserSection({ answers, onAnswers, beans, brews, gear, defaultBeanId, onRead, onDrink, onBrew }: Props) {
   const { t } = useI18n()
   const gt = useGuideT()
   const set = (patch: Partial<Answers>) => onAnswers({ ...answers, ...patch })
@@ -73,7 +77,7 @@ export function ChooserSection({ answers, onAnswers, beans, brews, gear, default
     history: bean ? brews.filter((b) => b.beanId === bean.id) : [],
   })
   const { pick, alternative, avoid } = result
-  const shared = { roast, taste, bean, gear, onRead, onBrew }
+  const shared = { roast, taste, bean, gear, onRead, onDrink, onBrew, drink: answers.drink }
   const trade = pick && alternative ? tradeOff(pick.method, alternative.method) : {}
 
   return (
@@ -156,6 +160,12 @@ export function ChooserSection({ answers, onAnswers, beans, brews, gear, default
   )
 }
 
+/** วิธีที่แนะนำ → เมนูที่บอกปริมาณน้ำ น้ำแข็ง และนมให้ */
+const DRINK_OF: Partial<Record<Drink, Partial<Record<Method, DrinkId>>>> = {
+  iced: { espresso: 'icedAmericano', v60: 'icedFilter', coldBrew: 'coldBrewIced' },
+  milk: { espresso: 'icedLatte' },
+}
+
 interface CardProps {
   choice: Choice
   heading: string
@@ -165,14 +175,16 @@ interface CardProps {
   taste: Taste
   bean?: Bean
   gear: readonly Gear[]
+  drink: Drink
   onRead: (method: Method) => void
+  onDrink: (drink: DrinkId, beanId?: string) => void
   onBrew: (request: BrewRequest) => void
   /** การ์ดหลักเตือนเรื่องเมล็ดสดไปแล้ว ไม่ต้องเตือนซ้ำ */
   skipRest?: boolean
   children?: ReactNode
 }
 
-function ChoiceCard({ choice, heading, main = false, skipRest = false, roast, taste, bean, gear, onRead, onBrew, children }: CardProps) {
+function ChoiceCard({ choice, heading, main = false, skipRest = false, roast, taste, bean, gear, drink, onRead, onDrink, onBrew, children }: CardProps) {
   const { t } = useI18n()
   const gt = useGuideT()
   const { recipe, method } = choice
@@ -180,6 +192,8 @@ function ChoiceCard({ choice, heading, main = false, skipRest = false, roast, ta
   const rest = bean && restStatus(bean, method)
   const params = { roast: t(ROAST_LEVEL_KEY[roast]), taste: gt(`taste.${taste}`) }
   const tempC = startTempC(recipe, roast)
+  const dt = useDrinkT()
+  const menu = DRINK_OF[drink]?.[method]
 
   return (
     <section
@@ -222,6 +236,7 @@ function ChoiceCard({ choice, heading, main = false, skipRest = false, roast, ta
       )}
       {main && <StartValues choice={choice} roast={roast} gear={gear} tempC={tempC} />}
 
+      {menu && <Button className="w-full" onClick={() => onDrink(menu, bean?.id)}>{gt('c.toMenu', { name: dt(`d.${menu}.name`) })}</Button>}
       <div className="flex gap-2">
         <Button className="flex-1" onClick={() => onRead(method)}>{gt('c.read')}</Button>
         <Button

@@ -76,9 +76,9 @@ describe('markBackedUp / countData / readTables', () => {
   })
 
   it('countData ไม่นับสูตรตั้งต้น', async () => {
-    expect(await countData()).toEqual({ beans: 0, gear: 0, recipes: 0, brews: 0 })
+    expect(await countData()).toEqual({ beans: 0, gear: 0, recipes: 0, brews: 0, drinks: 0 })
     await seedData()
-    expect(await countData()).toEqual({ beans: 1, gear: 1, recipes: 1, brews: 1 })
+    expect(await countData()).toEqual({ beans: 1, gear: 1, recipes: 1, brews: 1, drinks: 0 })
   })
 
   it('readTables คืนเมล็ด อุปกรณ์ และการชงทั้งหมด', async () => {
@@ -97,7 +97,7 @@ describe('restoreBackup', () => {
     await Promise.all(db.tables.map((t) => t.clear()))
     const counts = await restoreBackup(backup)
 
-    expect(counts).toEqual({ beans: 1, gear: 1, recipes: 1, brews: 1 })
+    expect(counts).toEqual({ beans: 1, gear: 1, recipes: 1, brews: 1, drinks: 0 })
     expect(await snapshot()).toEqual(before)
     // ยอดคงเหลือ 250 − 15 ตามไฟล์ ไม่ถูกหักซ้ำจากประวัติการชง
     expect((await db.beans.toArray())[0].remainingG).toBe(235)
