@@ -152,6 +152,8 @@ async function runAxe(browser) {
         fail(`${label}: ${v.id} (${v.impact}) ×${v.nodes.length} — ${v.help}${detail}`)
       }
     }
+    /** ภาพหน้าจอเต็มหน้าเก็บใน .audit/ ให้คนดูด้วยตา */
+    const shot = (name) => page.screenshot({ path: `${OUT_DIR}/${colorScheme}-${name}.png`, fullPage: true })
     const nav = (i) => page.locator('nav button').nth(i).click()
     const click = (name) => page.getByRole('button', { name }).first().click()
 
@@ -228,11 +230,12 @@ async function runAxe(browser) {
     await scan('คู่มือ — เลือกให้')
     await click(bothGuide('seg.menu'))
     await scan('เมนู — รายการ')
-    for (const id of ['icedAmericano', 'icedFilter', 'coldBrewIced', 'icedLatte', 'dirty', 'esYen', 'cappuccino', 'koicha', 'icedMatchaLatte', 'matchaLatte', 'greenTea', 'puerh']) {
+    for (const id of Object.keys(drinkTh).flatMap((k) => /^d\.(\w+)\.name$/.exec(k)?.[1] ?? [])) {
       await openDrink(id)
       await page.locator('main details summary').first().click()
       await click(bothDrink('t.bitter'))
       await scan(`เมนู — ${id} (ปรับเป็นกรัมเอง + ขม)`)
+      await shot(`menu-en-${id}`)
     }
     await click(bothGuide('seg.methods'))
     await scan('คู่มือ — วิธีชง (รายการ + เทียบ + ภาพ 3 มิติ)')
@@ -244,7 +247,6 @@ async function runAxe(browser) {
     await scan('คู่มือ — อุปกรณ์')
 
     // --- เลือกสูตร/เทคนิค (ภาษาไทย) + ภาพหน้าจอเต็มหน้าเก็บใน .audit/ ให้คนดูด้วยตา ---
-    const shot = (name) => page.screenshot({ path: `${OUT_DIR}/${colorScheme}-${name}.png`, fullPage: true })
     const pickRecipe = async (method, recipeId) => {
       await page.getByLabel(both('common.method')).selectOption(method)
       await page.getByLabel(both('recipe.pick')).selectOption(recipeId)
@@ -282,6 +284,9 @@ async function runAxe(browser) {
     await click(bothDrink('style.small'))
     await scan('เมนู — อู่หลงกาเล็ก (ไทย)')
     await shot('menu-oolong')
+    await click(bothDrink('serve.iced'))
+    await scan('เมนู — อู่หลงใส่น้ำแข็ง (ไทย)')
+    await shot('menu-oolong-iced')
     await openMethod('V60')
     await scan('คู่มือ — V60 (ไทย)')
     await shot('guide-v60')

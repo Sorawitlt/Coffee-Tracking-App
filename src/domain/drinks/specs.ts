@@ -88,11 +88,11 @@ const SPECS: Record<DrinkId, Spec> = {
   // 65 g ต่อลิตร · น้ำร้อน 60% น้ำแข็งในเหยือก 40% (Hoffmann)
   icedFilter: {
     family: 'iced', base: 'filter', build: 'icedFilter', sizes: GLASSES, size: 360, fill: 0.9, ratio: 15.6, step: 1.07,
-    iceShare: [0.2, 0.3, 0.4], sweet: 0, layers: ['hotWater'], sources: [S.hoffmannIced, S.coldTaste, ...ICE],
+    iceShare: [0.2, 0.3, 0.34], sweet: 0, layers: ['hotWater'], sources: [S.hoffmannIced, S.coldTaste, ...ICE],
   },
   // หัวเชื้อ 1 : 8 ผสมน้ำเย็น 1 : 1 แล้วใส่น้ำแข็ง (Counter Culture)
   coldBrewIced: {
-    family: 'iced', base: 'concentrate', build: 'coldBrew', sizes: GLASSES, size: 360, fill: 0.9, ratio: 1, step: 1.3,
+    family: 'iced', base: 'concentrate', build: 'coldBrew', sizes: GLASSES, size: 360, fill: 0.82, ratio: 1, step: 1.3,
     iceShare: [0.35, 0.45, 0.55], liquid: 'water', sweet: 0, layers: ['water', 'concentrate'], sources: [S.counterCulture, ...ICE],
   },
   // 36 g + นม 120–150 g + น้ำแข็ง 120 g (CHB) · นม 155 ml (Holy Bean)
@@ -108,7 +108,7 @@ const SPECS: Record<DrinkId, Spec> = {
   // กาแฟ 2 ออนซ์ + นมข้นหวาน นมข้นจืด นมสด อย่างละ 30 ml (ไทยรัฐ) · 3 ออนซ์ + อย่างละ 1 ออนซ์ (Wongnai)
   esYen: {
     family: 'milk', base: 'espresso', build: 'esYen', sizes: [360, 480, 650], size: 480, fill: 0.9, ratio: 3.4, step: 1.2,
-    iceShare: [0.75, 1, 1.15], sweet: 3, layers: ['condensed', 'shot', 'evaporated', 'milk'],
+    iceShare: [0.7, 0.88, 1], sweet: 3, layers: ['condensed', 'shot', 'evaporated', 'milk'],
     sources: [S.thairath, S.wongnaiEsYen, S.condensedSugar, S.sugarLimit, ...ICE],
   },
   // กาแฟ 1 : นม 4 · พอง 1/3 · แก้ว 150–240 ml (Arla)
@@ -131,7 +131,7 @@ const SPECS: Record<DrinkId, Spec> = {
   // 2 g : 60 ml แล้วใส่น้ำแข็ง 1–2 ก้อน (Ippodo)
   icedMatcha: {
     family: 'matcha', base: 'matcha', build: 'icedMatcha', sizes: [120, 150, 180, 240], size: 150, fill: 0.9, ratio: 50, step: 1.15,
-    iceShare: [0.3, 0.4, 0.5], liquid: 'water', sweet: 0, whiskRatio: 30, tempC: 80, layers: ['water', 'hotWater'],
+    iceShare: [0.3, 0.4, 0.45], liquid: 'water', sweet: 0, whiskRatio: 30, tempC: 80, layers: ['water', 'hotWater'],
     sources: [S.icedMatcha, S.usucha, ...ICE],
   },
   // 3 g : น้ำ 100 ml : นม 100 ml + น้ำแข็ง (Ippodo)

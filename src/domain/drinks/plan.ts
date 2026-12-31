@@ -9,7 +9,9 @@ import type { Amounts, DrinkSettings, PartId, SweetLevel } from './types'
  * 1. ความเข้มที่เลือกกำหนดปริมาณรวม แล้วความจุแก้วเป็นเพดาน — แก้วเล็กไปจะบอก (`capped`) ไม่ล้นเงียบ ๆ
  * 2. น้ำแข็งนับเป็นส่วนหนึ่งของเครื่องดื่ม เพราะสุดท้ายละลายลงแก้ว
  *    น้ำแข็งที่ลอยแทนที่น้ำเท่ากับน้ำหนักตัวเอง (อาร์คิมิดีส) → ระดับในแก้ว = น้ำหนักของเหลว + น้ำแข็ง และไม่ล้นเพิ่มตอนละลาย
- * 3. น้ำแข็งที่ละลายทันทีคิดจากสมดุลความร้อน (`meltedG`) เป็นค่าประมาณ ไม่ใช่ค่าที่วัด
+ * 3. ตัวเลือกแต่ละตัวขยับส่วนของตัวเองเท่านั้น (ความเข้ม → น้ำ/นม หรือผง · น้ำแข็ง → น้ำแข็ง) ยกเว้นแก้วเต็ม
+ *    คำแนะนำหลังชิมจึงบอกได้ตรงว่าเปลี่ยนอะไร
+ * 4. น้ำแข็งที่ละลายทันทีคิดจากสมดุลความร้อน (`meltedG`) เป็นค่าประมาณ ไม่ใช่ค่าที่วัด
  */
 
 // ---------- น้ำแข็ง ----------
@@ -23,6 +25,9 @@ const FREEZER_C = -18
 const FRIDGE_C = 5
 /** อุณหภูมิห้อง (เมืองร้อน) */
 const ROOM_C = 28
+
+/** เต็มแก้วที่สุดที่แอปจะเทให้ (เผื่อที่ให้น้ำตาลและการคน) */
+const NEAR_RIM = 0.97
 
 /** น้ำแข็งก้อนกองในแก้วมีช่องว่าง: แก้ว 100 ml ใส่ได้ราว 55 g (หลักจำง่าย ขึ้นกับรูปก้อน) */
 export const ICE_PACK = 0.55
@@ -62,12 +67,14 @@ export type PlanFlag =
   | 'capped'
   /** กำหนดกรัมเองจนเกินความจุแก้ว */
   | 'overflow'
-  /** ช็อตเดียวแล้วเหลือที่ในแก้วเกิน 1 ใน 3 */
+  /** ช็อตเดียวแล้วเหลือที่ในแก้วเกิน 4 ใน 10 */
   | 'roomLeft'
   /** น้ำแข็งมากกว่าที่แก้วน่าจะใส่ได้ */
   | 'icePacked'
   /** ของร้อนละลายน้ำแข็งเกือบหมดตั้งแต่ตอนผสม */
   | 'iceGone'
+  /** น้ำแข็งเกินครึ่งละลายตอนผสม */
+  | 'iceHalf'
 
 export interface DrinkPlan {
   amounts: Amounts
@@ -127,11 +134,12 @@ function planTea(spec: DrinkSpec, s: DrinkSettings): DrinkPlan {
   const steeps = base.map((sec) => Math.max(5, sec + shift))
   const hotWater = s.sizeMl
   // ชาเย็น: ใบชาคิดจากน้ำทั้งหมดหลังน้ำแข็งละลาย จึงเข้มเท่าชาร้อนตอนดื่ม · น้ำแข็งเผื่อไว้ให้เหลือลอย 1 ใน 4
-  const chill = s.iced ? iceToChill({ g: hotWater, tempC: tempC - 8 }) : 0
+  const pourC = brew.tempC - 8 // ปรับอุณหภูมิทีละ 5 °C ต่างกันไม่ถึงก้อน ใช้ค่าเดียวเพื่อไม่ให้น้ำแข็งกับใบชาขยับตาม
+  const chill = s.iced ? iceToChill({ g: hotWater, tempC: pourC }) : 0
   const ice = s.iced ? (s.iceG ?? to10(chill * [1.1, 1.25, 1.45][s.ice + 1])) : 0
-  const melt = s.iced ? meltedG(ice, [{ g: hotWater, tempC: tempC - 8 }]) : 0
-  const leaf = toHalf(((hotWater + melt) / 100) * brew.gPer100 * spec.step ** s.strength)
-  const sugar = sugarFor(s, hotWater + melt)
+  const melt = s.iced ? meltedG(ice, [{ g: hotWater, tempC: pourC }]) : 0
+  const leaf = toHalf(((hotWater + chill) / 100) * brew.gPer100 * spec.step ** s.strength)
+  const sugar = sugarFor(s, hotWater + chill)
   const amounts: Amounts = { leaf, hotWater, ...(ice ? { ice } : {}), ...(sugar ? { sugar } : {}) }
   return {
     amounts, volumeMl: hotWater + ice, fill: 1, sugarG: sugar, tempC, steeps, flags: [],
@@ -148,79 +156,77 @@ export function planDrink(spec: DrinkSpec, s: DrinkSettings): DrinkPlan {
   const dose = roundTo(s.shots * s.shotDoseG, 1)
   const shot = roundTo(s.shots * s.shotYieldG, 1)
   const maxIce = s.sizeMl * ICE_PACK
+  const [, midIce] = spec.iceShare ?? [0, 0, 0]
   const a: Amounts = {}
   let capped = false
-  let sugar = 0
+  const sugar = spec.build === 'esYen' ? 0 : sugarFor(s, spec.build === 'whisk' ? s.sizeMl : room)
+  // แก้วเต็มกว่าปกติได้เมื่อเลือกให้อ่อนลงหรือน้ำแข็งเยอะ (หัวเชื้อและมัทฉะ: เสมอ เพราะปริมาณตั้งต้นพอดี `room` อยู่แล้ว) แต่ไม่ล้นแม้ใส่น้ำตาล
+  const roomy = s.strength < 0 || s.ice > 0 || spec.base === 'concentrate' || spec.base === 'matcha'
+  const limit = Math.min(roomy ? Math.max(room, s.sizeMl * NEAR_RIM) : room, s.sizeMl - sugar * ML_PER_G.sugar!)
+
+  /** เติมน้ำหรือนมเท่าที่อยากได้ แต่ไม่เกินที่ว่างในแก้ว */
+  const pour = (want: number, space: number) => {
+    capped = want - space > room * 0.05
+    return s.liquidG ?? Math.max(0, Math.min(to5(want), Math.floor(space / 5) * 5))
+  }
 
   switch (spec.build) {
     case 'icedShot': {
-      const want = dose * x
-      const total = Math.min(want, room)
-      capped = want > room * 1.05
-      sugar = sugarFor(s, total)
+      const total = Math.min(dose * spec.ratio, room)
+      const iceFor = (share: number) => to5(Math.min(total * share, maxIce))
       a.coffee = dose
       a.shot = shot
-      a.ice = s.iceG ?? to5(Math.min(total * iceShare(spec, s), maxIce))
-      a[spec.liquid!] = s.liquidG ?? to5(total - shot - a.ice - sugar)
+      a.ice = s.iceG ?? iceFor(iceShare(spec, s))
+      // คิดจากช็อต 1:2 และน้ำแข็งระดับปกติเสมอ → เปลี่ยนช็อตหรือน้ำแข็งแล้วน้ำ/นมไม่ขยับตาม
+      a[spec.liquid!] = pour(dose * (x - 2) - iceFor(midIce), limit - shot - a.ice)
       break
     }
     case 'esYen': {
       const scale = dose / STANDARD_SHOT.doseG
-      const milks = to10(Math.min(dose * x, room - shot))
+      const milksAt = (ratio: number) => to10(Math.min(dose * ratio, room - shot))
       a.coffee = dose
       a.shot = shot
       a.condensed = Math.round(CONDENSED[s.sweet] * scale)
-      a.evaporated = milks / 2
-      a.milk = milks / 2
-      a.ice = s.iceG ?? to5(Math.min(maxIce, room - volumeOf(a)) * Math.min(1, iceShare(spec, s)))
+      a.evaporated = milksAt(x) / 2
+      a.milk = milksAt(x) / 2
+      const others = volumeOf({ shot: dose * 2, condensed: CONDENSED[3] * scale, evaporated: milksAt(spec.ratio) })
+      a.ice = s.iceG ?? to5(Math.min(maxIce, room - others) * iceShare(spec, s))
       break
     }
-    case 'milkShot': {
-      const growth = spec.growth ?? 1
-      const want = dose * x
-      const cap = (sweetG: number) => ((room - shot - sweetG * ML_PER_G.sugar!) / growth) * 1.03
-      sugar = sugarFor(s, Math.min(want, cap(0)) + shot)
-      const limit = cap(sugar)
-      capped = want > limit * 1.08
+    case 'milkShot':
       a.coffee = dose
       a.shot = shot
-      a.milk = s.liquidG ?? Math.min(to5(want), Math.floor(limit / 5) * 5)
+      a.milk = pour(dose * x, ((limit - shot) / (spec.growth ?? 1)) * 1.03)
       break
-    }
     case 'icedFilter': {
-      const drink = room * (1 - iceShare(spec, s))
-      sugar = sugarFor(s, room)
-      // ผงกาแฟอุ้มน้ำไว้ 2 เท่าของน้ำหนัก จึงต้องใช้น้ำมากกว่าที่ได้ดื่ม
-      const water = drink / (1 - GROUNDS_ABSORPTION / x)
+      // ผงกาแฟอุ้มน้ำไว้ 2 เท่าของน้ำหนัก จึงต้องใช้น้ำมากกว่าที่ได้ดื่ม · ความเข้มเปลี่ยนที่ผงกาแฟ น้ำเท่าเดิม
+      const water = (room * (1 - midIce)) / (1 - GROUNDS_ABSORPTION / spec.ratio)
       a.coffee = toHalf(water / x)
       a.hotWater = to5(water * 0.6)
       a.brewIce = to5(water * 0.4)
       a.ice = to5(room * iceShare(spec, s))
       break
     }
-    case 'coldBrew': {
-      sugar = sugarFor(s, room)
+    case 'coldBrew':
       a.ice = s.iceG ?? to5(Math.min(room * iceShare(spec, s), maxIce))
-      const liquid = room - a.ice - sugar
-      a.concentrate = to5(liquid / (1 + x))
-      a.water = s.liquidG ?? to5(liquid - a.concentrate)
+      a.concentrate = to5((room * (1 - midIce)) / (1 + spec.ratio))
+      a.water = pour(a.concentrate * x, limit - a.ice - a.concentrate)
       break
-    }
     case 'whisk':
       a.matcha = toHalf(s.sizeMl / x)
       a.hotWater = s.sizeMl
-      sugar = sugarFor(s, s.sizeMl)
       break
     default: {
-      // มัทฉะเย็น / มัทฉะลาเต้
-      sugar = sugarFor(s, room)
+      // มัทฉะเย็น / มัทฉะลาเต้ — ความเข้มเปลี่ยนที่ผงมัทฉะ น้ำที่ใช้ตีเท่าเดิม
+      const iceFor = (share: number) => to5(Math.min(room * share, maxIce))
+      const matcha = Math.max(1, toHalf(room / spec.ratio))
       a.matcha = Math.max(1, toHalf(room / x))
-      const iced = spec.iceShare !== undefined
-      const autoIce = iced ? to5(Math.min(room * iceShare(spec, s), maxIce)) : 0
-      a.hotWater = Math.min(to5(a.matcha * spec.whiskRatio!), to5(room * 0.6), Math.floor((room - autoIce - sugar) / 5) * 5)
-      if (iced) a.ice = s.iceG ?? autoIce
-      const rest = to5((room - a.hotWater - (a.ice ?? 0) - sugar) / (spec.growth ?? 1))
-      a[spec.liquid!] = s.liquidG ?? (rest >= 10 ? rest : 0)
+      a.hotWater = Math.min(to5(matcha * spec.whiskRatio!), to5(room * 0.6), Math.floor((room - iceFor(midIce)) / 5) * 5)
+      if (spec.iceShare) a.ice = s.iceG ?? iceFor(iceShare(spec, s))
+      const growth = spec.growth ?? 1
+      const rest = pour((room - a.hotWater - iceFor(midIce)) / growth, (limit - a.hotWater - (a.ice ?? 0)) / growth)
+      a[spec.liquid!] = s.liquidG === undefined && rest < 10 ? 0 : rest
+      capped = false
     }
   }
   if (sugar) a.sugar = sugar
@@ -265,9 +271,11 @@ export function planDrink(spec: DrinkSpec, s: DrinkSettings): DrinkPlan {
   if (spec.build === 'whisk') return plan
   if (fill > 1) plan.flags.push('overflow')
   else if (capped && s.liquidG === undefined) plan.flags.push('capped')
-  else if (fill < 0.67 && spec.base === 'espresso' && s.shots === 1) plan.flags.push('roomLeft')
+  else if (fill < 0.6 && spec.base === 'espresso' && s.shots === 1) plan.flags.push('roomLeft')
   if ((a.ice ?? 0) > maxIce * 1.05) plan.flags.push('icePacked')
-  if (a.ice && (plan.meltG ?? 0) >= a.ice * 0.95) plan.flags.push('iceGone')
+  const melted = a.ice ? (plan.meltG ?? 0) / a.ice : 0
+  if (melted >= 0.95) plan.flags.push('iceGone')
+  else if (melted > 0.5) plan.flags.push('iceHalf')
   return plan
 }
 

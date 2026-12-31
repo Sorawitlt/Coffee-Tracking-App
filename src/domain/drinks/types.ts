@@ -86,12 +86,14 @@ export const ADVICE_PARTS = ['coffee', 'water', 'ice', 'milk', 'sweet', 'matcha'
 export type AdvicePart = (typeof ADVICE_PARTS)[number]
 
 export const DRINK_ADVICE_KINDS = [
-  'keep', 'fixCoffee', 'longerShot', 'shorterShot', 'moreShot', 'moreCoffee', 'lessCoffee',
+  'keep', 'fixCoffee', 'longerShot', 'shorterShot', 'moreShot', 'lessShot', 'moreCoffee', 'lessCoffee',
   'lessWater', 'moreWater', 'lessMilk', 'moreMilk', 'coolerMilk',
   'chillWater', 'bigIce', 'moreIce', 'chillGlass', 'biggerCup',
   'lessSweet', 'moreSweet',
   'moreMatcha', 'lessMatcha', 'coolerWater', 'gentleWhisk', 'sift', 'foam',
   'moreLeaf', 'lessLeaf', 'shorterSteep', 'longerSteep',
+  /** ปรับจนสุดเท่าที่แก้วนี้ทำได้แล้ว */
+  'limit',
 ] as const
 export type DrinkAdviceKind = (typeof DRINK_ADVICE_KINDS)[number]
 

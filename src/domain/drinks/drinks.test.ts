@@ -4,7 +4,7 @@ import {
   BASE_TASTES, DRINKS_MENU, DRINK_ADVICE_KINDS, DRINK_FAMILIES, DRINK_IDS, ICE_PACK, STEP_KEYS, SUGAR_PER_TSP, TASTES_OF_DRINK,
   adviseDrink, asksBase, defaultSettings, getDrink, hasIce, isCoffeeDrink, lastCoffeeBrew, lastDrink, meltedG, planDrink, planSteps,
   sizesOf, startingPoint, tasteOptions, withSize, withTea,
-  type Amounts, type DrinkId, type DrinkLog, type DrinkSettings, type DrinkSpec, type StepKey,
+  type Amounts, type DrinkFix, type DrinkId, type DrinkLog, type DrinkSettings, type DrinkSpec, type StepKey,
 } from './index'
 
 const LEVELS = [-2, -1, 0, 1, 2] as const
@@ -120,10 +120,13 @@ describe('น้ำแข็ง ความหวาน และการเ�
     expect(p.ratioFull).toBeGreaterThan(p.ratioFirst!)
   })
 
-  it('เปลี่ยนน้ำแข็งแล้วน้ำขยับสวนทาง · กำหนดกรัมเองแล้วใช้ค่านั้นตรง ๆ', () => {
+  it('เปลี่ยนน้ำแข็งหรือความเข้ม ขยับเฉพาะส่วนนั้น · แก้วเต็มแล้วน้ำแข็งจึงแทนที่น้ำ · กำหนดกรัมเองแล้วใช้ค่านั้นตรง ๆ', () => {
     const [less, more] = [plan('icedAmericano', { ice: -1 }).amounts, plan('icedAmericano', { ice: 1 }).amounts]
     expect(less.ice).toBeLessThan(more.ice!)
-    expect(less.water).toBeGreaterThan(more.water!)
+    expect(less.water).toBe(more.water)
+    expect(plan('icedAmericano', { strength: 1 }).amounts.ice).toBe(plan('icedAmericano').amounts.ice)
+    const small = (ice: -1 | 1) => plan('icedAmericano', { sizeMl: 240, ice }).amounts.water!
+    expect(small(1)).toBeLessThan(small(-1))
     expect(plan('icedAmericano', { iceG: 90, liquidG: 77 }).amounts).toMatchObject({ ice: 90, water: 77 })
   })
 
@@ -187,7 +190,83 @@ describe('adviseDrink', () => {
   const advise = (id: DrinkId, taste: (typeof TASTES_OF_DRINK)[number], base?: (typeof BASE_TASTES)[number], patch: Partial<DrinkSettings> = {}) =>
     adviseDrink(getDrink(id), settingsOf(id, patch), taste, base)
 
-  it('ทุกเมนู ทุกอาการที่ถาม มีคำตอบที่ไม่ใช่ "ไม่ต้องแก้" และปรับแค่อย่างเดียว', () => {
+  /** สิ่งที่หัวข้อของแต่ละคำแนะนำบอกว่าจะเปลี่ยน — เขียนแยกจากโค้ดจริงเพื่อให้จับได้ถ้าโค้ดเพี้ยน */
+  const NAMED: Record<string, readonly string[]> = {
+    longerShot: ['shot'], shorterShot: ['shot'], moreShot: ['coffee', 'shot'], lessShot: ['coffee', 'shot'], moreCoffee: ['coffee'], lessCoffee: ['coffee'],
+    lessWater: ['water'], moreWater: ['water'], lessMilk: ['milk', 'evaporated'], moreMilk: ['milk', 'evaporated'], moreIce: ['ice'],
+    biggerCup: ['water', 'milk'], lessSweet: ['sugar', 'condensed'], moreSweet: ['sugar', 'condensed'],
+    moreMatcha: ['matcha'], lessMatcha: ['matcha'], moreLeaf: ['leaf'], lessLeaf: ['leaf'],
+    chillWater: [], coolerWater: [], longerSteep: [], shorterSteep: [],
+  }
+  const checkFix = (spec: DrinkSpec, s: DrinkSettings, f: DrinkFix) => {
+    if (!f.next) return
+    const [p, q] = [planDrink(spec, s), planDrink(spec, f.next)]
+    const get = (a: Amounts, k: string) => a[k as keyof Amounts] ?? 0
+    const changed = Object.keys({ ...p.amounts, ...q.amounts }).filter((k) => get(p.amounts, k) !== get(q.amounts, k))
+    const bad = changed.filter((k) => !NAMED[f.kind].includes(k))
+    const moved = Math.max(0, ...changed.map((k) => (get(p.amounts, k) ? Math.abs(get(q.amounts, k) / get(p.amounts, k) - 1) : 1)))
+    const weakChange = NAMED[f.kind].length > 0 && moved < 0.08
+    const up = /^(more|bigger|longerShot)/.test(f.kind)
+    const wrongWay = changed.some((k) => get(q.amounts, k) > get(p.amounts, k) !== up)
+    if (bad.length || weakChange || wrongWay || q.flags.includes('overflow') || (f.kind !== 'biggerCup' && f.next.sizeMl !== s.sizeMl))
+      throw new Error(`${spec.id} ${f.kind} ${JSON.stringify(s)}\n${JSON.stringify(p.amounts)} → ${JSON.stringify(q.amounts)}`)
+  }
+
+  it.each(DRINK_IDS)('%s: ทุกขนาดและทุกตัวเลือก คำแนะนำเปลี่ยนเฉพาะส่วนที่หัวข้อบอก ถูกทิศ ชิมออก และไม่ล้น', (id) => {
+    const spec = getDrink(id)
+    for (const s of everySetting(spec))
+      for (const taste of tasteOptions(spec, s))
+        for (const b of asksBase(spec, taste) ? BASE_TASTES : (['unknown'] as const)) {
+          const a = adviseDrink(spec, s, taste, b)
+          if (taste !== 'good' && a.kind === 'keep') throw new Error(`${id} ${taste} ไม่มีคำตอบ`)
+          for (const f of [a, ...a.alternatives]) checkFix(spec, s, f)
+        }
+  })
+
+  it('ทำตามคำแนะนำเดิมซ้ำหลายแก้ว ยังเปลี่ยนเฉพาะส่วนที่บอก และจบที่ "ปรับจนสุดแล้ว" ไม่ใช่ "ใช้ค่าเดิม"', () => {
+    for (const spec of DRINKS_MENU)
+      for (const taste of tasteOptions(spec, defaultSettings(spec)).filter((x) => x !== 'good')) {
+        let s = defaultSettings(spec)
+        for (let i = 0; i < 12; i++) {
+          const a = adviseDrink(spec, s, taste, 'fine')
+          expect(a.kind).not.toBe('keep')
+          for (const f of [a, ...a.alternatives]) checkFix(spec, s, f)
+          if (!a.next) break
+          s = a.next
+        }
+      }
+  })
+
+  it('จากค่าตั้งต้นของทุกขนาด ทุกอาการมีทางแก้ ไม่ใช่ "ปรับจนสุดแล้ว" ตั้งแต่แก้วแรก', () => {
+    const stuck: string[] = []
+    for (const spec of DRINKS_MENU)
+      for (const base of [defaultSettings(spec), ...(spec.tea ? [withTea(defaultSettings(spec), { iced: true })] : []), ...(spec.tea?.small ? [withTea(defaultSettings(spec), { style: 'small' })] : [])])
+        for (const ml of sizesOf(spec, base)) {
+          const s = withSize(spec, base, ml)
+          for (const taste of tasteOptions(spec, s)) for (const b of BASE_TASTES) if (adviseDrink(spec, s, taste, b).kind === 'limit') stuck.push(`${spec.id} ${ml} ${taste} ${b}`)
+          if (hasIce(spec, s) && adviseDrink(spec, s, 'notCold').kind !== 'moreIce') stuck.push(`${spec.id} ${ml} notCold`)
+        }
+    expect(stuck).toEqual([])
+  })
+
+  it('อเมริกาโนเย็นจืด: ลดน้ำ น้ำแข็งเท่าเดิม · ลาเต้เย็น 650 ml เข้มไป: เพิ่มนมมากพอให้ชิมออก', () => {
+    for (const sizeMl of [240, 360, 480, 650]) {
+      const spec = getDrink('icedAmericano')
+      const s = withSize(spec, defaultSettings(spec), sizeMl)
+      const a = adviseDrink(spec, s, 'weak', 'fine')
+      const [p, q] = [planDrink(spec, s).amounts, planDrink(spec, a.next!).amounts]
+      expect(a.kind).toBe('lessWater')
+      expect(q.ice).toBe(p.ice)
+      expect(q.water).toBeLessThan(p.water!)
+    }
+    const latte = getDrink('icedLatte')
+    const s = withSize(latte, defaultSettings(latte), 650)
+    const a = adviseDrink(latte, s, 'strong')
+    expect(a.kind).toBe('moreMilk')
+    expect(planDrink(latte, a.next!).amounts.milk! / planDrink(latte, s).amounts.milk!).toBeGreaterThan(1.1)
+  })
+
+  it('ทุกเมนู ทุกอาการที่ถาม มีคำตอบที่ไม่ใช่ "ไม่ต้องแก้"', () => {
     const kinds = new Set<string>()
     for (const spec of DRINKS_MENU) {
       const base = defaultSettings(spec)
@@ -200,14 +279,9 @@ describe('adviseDrink', () => {
             ;[a, ...a.alternatives].forEach((f) => kinds.add(f.kind))
             if (taste === 'good') expect(a).toMatchObject({ part: 'none', kind: 'keep', alternatives: [] })
             else expect(a.kind, label).not.toBe('keep')
-            for (const f of [a, ...a.alternatives]) {
-              if (!f.next) continue
-              const changed = Object.keys({ ...s, ...f.next }).filter((k) => f.next![k as keyof DrinkSettings] !== s[k as keyof DrinkSettings])
-              expect(changed, `${label} ${f.kind}`).toHaveLength(1)
-            }
           }
     }
-    expect([...DRINK_ADVICE_KINDS].filter((k) => !kinds.has(k))).toEqual([])
+    expect([...DRINK_ADVICE_KINDS].filter((k) => !kinds.has(k)).sort()).toEqual(['lessShot'])
   })
 
   it('เปรี้ยว/ขม: กาแฟเปล่าเป็นเหมือนกันหรือไม่รู้ → แก้ที่กาแฟ · กาแฟเปล่าอร่อย → แก้ที่ส่วนผสม', () => {
@@ -232,7 +306,13 @@ describe('adviseDrink', () => {
 
   it('กำหนดกรัมเองไว้ → ปรับกรัมนั้น · ปรับจนสุดแล้วข้ามไปข้อถัดไป', () => {
     expect(advise('icedLatte', 'weak', 'fine', { liquidG: 200 }).next).toMatchObject({ liquidG: 170, strength: 0 })
-    expect(advise('icedLatte', 'weak', 'fine', { strength: 2 }).kind).toBe('moreShot')
+    const max = settingsOf('icedLatte', { strength: 2 })
+    const milk = planDrink(getDrink('icedLatte'), max).amounts.milk!
+    const again = advise('icedLatte', 'weak', 'fine', max)
+    expect(again.kind).toBe('lessMilk')
+    expect(again.next!.liquidG).toBeLessThan(milk)
+    // แก้วใหญ่สุดที่เต็มแล้ว เติมนมไม่ได้ → ลดช็อตแทน
+    expect(advise('latte', 'strong', undefined, { sizeMl: 300, shots: 2, strength: -2 })).toMatchObject({ kind: 'lessShot', next: { shots: 1 } })
   })
 
   it('ชา: เขียวขม → น้ำเย็นลง · ดำขม → แช่สั้นลง · มัทฉะขม → น้ำเย็นลงก่อน แล้วค่อยลดผง', () => {

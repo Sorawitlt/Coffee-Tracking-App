@@ -73,7 +73,7 @@ function AdviceBox({ spec, settings, advice, hasBrew, onPickAlternative, onGoBre
   return (
     <div role="status" className={`space-y-3 rounded-xl p-3 ${good ? 'bg-emerald-50 text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100' : 'bg-amber-50 text-stone-900 dark:bg-amber-950/40 dark:text-stone-100'}`}>
       <div>
-        {!good && <p className="text-sm font-semibold text-amber-900 dark:text-amber-300">{dt('a.first', { part: dt(`part.${advice.part}`) })}</p>}
+        {!good && advice.kind !== 'limit' && <p className="text-sm font-semibold text-amber-900 dark:text-amber-300">{dt('a.first', { part: dt(`part.${advice.part}`) })}</p>}
         <p className="text-lg font-bold">{coffee?.action ?? dt(`a.${advice.kind}.do`)}</p>
         {coffee?.action && hasBrew && <p className="text-sm">{dt('a.coffeeFrom')}</p>}
       </div>
@@ -88,9 +88,9 @@ function AdviceBox({ spec, settings, advice, hasBrew, onPickAlternative, onGoBre
         </div>
       )}
       <p className="text-sm">
-        {!good && <strong>{dt('a.why')}: </strong>}
+        {!good && advice.kind !== 'limit' && <strong>{dt('a.why')}: </strong>}
         {dt(`a.${advice.kind}.why`)}{' '}
-        {!good && (source ? <OutLink href={source.url} short>{dt('a.basisSource')}</OutLink> : <span className={CHIP}>{dt('a.basisRule')}</span>)}
+        {!good && advice.kind !== 'limit' && (source ? <OutLink href={source.url} short>{dt('a.basisSource')}</OutLink> : <span className={CHIP}>{dt('a.basisRule')}</span>)}
       </p>
       {advice.tasteBaseNext && <p className="text-sm">{dt('b.next')}</p>}
       {advice.kind === 'fixCoffee' && onGoBrew && <Button className="w-full" onClick={onGoBrew}>{dt('a.goBrew')}</Button>}

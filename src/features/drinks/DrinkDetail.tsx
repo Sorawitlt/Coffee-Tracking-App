@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '../../components/Button'
 import { NumberStepper } from '../../components/NumberStepper'
+import { Summary } from '../../components/Summary'
 import { SelectField, TextField } from '../../components/fields'
 import { addDrink } from '../../db'
 import {
@@ -287,8 +288,8 @@ function Manual({ spec, settings, plan, set }: { spec: DrinkSpec; settings: Drin
   )
   const touched = settings.iceG !== undefined || settings.liquidG !== undefined || settings.tempC !== undefined || settings.steepSec !== undefined
   return (
-    <details className="rounded-xl bg-stone-100 px-3 dark:bg-stone-900">
-      <summary className="flex min-h-12 cursor-pointer items-center text-base font-semibold">{dt('c.manual')}</summary>
+    <details className="group rounded-xl bg-stone-100 px-3 dark:bg-stone-900">
+      <Summary>{dt('c.manual')}</Summary>
       <div className="space-y-3 pb-3">
         <p className="text-sm text-stone-600 dark:text-stone-400">{dt('c.manualHint')}</p>
         {espresso && num('shotDoseG', dt('c.shotDose'), settings.shotDoseG, 0.5, 5, 30)}
