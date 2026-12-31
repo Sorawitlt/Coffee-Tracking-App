@@ -56,6 +56,7 @@ Installing makes it open like a normal app, work offline, and **lowers the risk 
 
 - **Choose:** pick a bag, the taste you want and how you drink it. The app suggests a method with its reasons, starting values and an alternative.
 - **Methods:** taste, pros and cons, step-by-step animation, videos (online only) and sources for all 9 methods.
+- **Menu:** iced coffee, milk coffee, matcha and teapot tea, with every amount in grams (see 2.4).
 - **Gear:** starting grind settings for your grinders, and what is or isn't worth buying.
 
 > Add your gear and roast levels, and rate your brews, to get better suggestions. They come from written rules, not AI.
@@ -90,6 +91,15 @@ Below the method there is a **Recipe / technique** field. Picking one fills in c
 - **Iced recipes** have a separate ice field. The ratio already counts the ice.
 - **Advice after brewing uses the chosen recipe's own limits**, so a 15-second turbo or a 65-second blooming shot isn't called a fault.
 - Changing recipe clears the grind setting, because each recipe needs its own.
+
+### 2.4 Make iced drinks, milk drinks, matcha and tea (🧭 Guide → Menu)
+
+1. Pick a drink, then the cup size, strength, ice and sweetness. The app works out the water, ice and milk in grams.
+2. Follow the steps. The number on the right is what your scale should read after that step.
+3. Taste it and pick the one thing that bothers you most. The app says whether to fix the coffee, water, ice or milk first.
+4. Save it. Your next cup of that drink with the same bag starts from the adjusted amounts.
+
+> Sip the coffee on its own before mixing and you will know whether the problem is the coffee or the mix. Bean weight is only deducted in the ☕ Brew tab.
 
 ---
 

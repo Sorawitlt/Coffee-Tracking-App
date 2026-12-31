@@ -1,9 +1,10 @@
-import { act, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from '../../../app/App'
-import { addBean, addBrew, createBackup, db, ensureDefaults, getSettings, updateBean } from '../../../db'
+import { addBean, addBrew, addDrink, createBackup, db, ensureDefaults, getSettings, listDrinks, updateBean } from '../../../db'
 import { parseBackup, type BackupFile } from '../../../domain/backup'
 import { driveProperties } from '../../../domain/driveBackup'
+import { defaultSettings, getDrink, planDrink } from '../../../domain/drinks'
 import DataPage from '../DataPage'
 import { DRIVE_STATE_KEY, readDeviceState, writeDeviceState } from './deviceState'
 import { backupToDrive, getDriveView, noteDataReplaced, resetDriveForTest } from './driveStore'
@@ -35,6 +36,13 @@ async function seed(name = 'Guji') {
   const bean = await newBean(name)
   await addBrew({ brewedAt: '2026-12-30T01:00:00.000Z', method: 'v60', beanId: bean.id, doseG: 15, waterG: 240, notes: 'หอมดอกไม้' })
   return bean
+}
+const newDrink = (madeAt = '2026-12-31T08:00:00.000Z') => {
+  const settings = defaultSettings(getDrink('icedLatte'))
+  return addDrink({
+    madeAt, drink: 'icedLatte', settings, amounts: planDrink(getDrink('icedLatte'), settings).amounts,
+    taste: 'weak', baseTaste: 'fine', advice: { part: 'milk', kind: 'lessMilk' }, next: { ...settings, strength: 1 }, notes: 'นมกลบ',
+  })
 }
 const names = async () => (await db.beans.toArray()).map((b) => b.name).sort()
 const parse = (text: string) => {
@@ -258,6 +266,45 @@ describe('นำข้อมูลกลับจาก Drive', () => {
     expect(getDriveView().dirty).toBe(false)
   })
 
+  it('เครื่องที่มีแต่แก้วจากเมนู: สำรองได้ และเครื่องใหม่นำกลับได้ครบทุกค่า', async () => {
+    await newDrink()
+    const before = await listDrinks()
+    const first = setup()
+    await first.backup()
+    await done()
+    expect(google.backups).toHaveLength(1)
+    expect(google.backups[0].appProperties.n_drinks).toBe('1')
+    cleanup()
+
+    await db.drinks.clear()
+    localStorage.clear()
+    resetDriveForTest()
+    const { user, openList } = setup()
+    await openList()
+    await user.click(await screen.findByRole('button', { name: /1 แก้วจากเมนู/ }))
+    const box = await screen.findByRole('group', { name: 'ยืนยันการนำข้อมูลกลับ' })
+    await user.click(within(box).getByRole('button', { name: 'ยืนยัน แทนที่ข้อมูล' }))
+    expect(await screen.findByText(/นำข้อมูลกลับเรียบร้อย.*1 แก้วจากเมนู/)).toBeInTheDocument()
+    expect(await listDrinks()).toEqual(before)
+    expect(getDriveView().dirty).toBe(false)
+  })
+
+  it('มีแต่แก้วจากเมนูที่ยังไม่มีสำเนา → สำรองก่อนถูกแทนที่ด้วยไฟล์ที่ไม่มีแก้ว', async () => {
+    await newDrink()
+    const other = await fromOtherDevice('ของอีกเครื่อง')
+    const old = JSON.parse(other.content) as BackupFile
+    delete old.data.drinks // ไฟล์แบบก่อนมีเมนู
+    other.content = JSON.stringify({ ...old, formatVersion: 1 })
+    const { user, openList } = setup()
+    await openList()
+    await user.click(await screen.findByRole('button', { name: /iPhone/ }))
+    await user.click(await screen.findByRole('button', { name: 'ยืนยัน แทนที่ข้อมูล' }))
+    await screen.findByText(/นำข้อมูลกลับเรียบร้อย/)
+    expect(await db.drinks.count()).toBe(0)
+    const safety = google.backups.find((f) => f.id !== other.id)!
+    expect(parse(safety.content).drinks).toHaveLength(1)
+  })
+
   it('ข้อมูลในเครื่องยังไม่มีสำเนา → สำรองเป็นอีกไฟล์ก่อนแทนที่ และไฟล์นั้นไม่ถูกทับในวันเดียวกัน', async () => {
     await seed('ของเครื่องนี้')
     const other = await fromOtherDevice('ของอีกเครื่อง')
@@ -374,6 +421,19 @@ describe('สำรองอัตโนมัติ', () => {
     await act(() => newBean('Kenya'))
     await waitFor(() => expect(beanNames(google.backups[0].content)).toEqual(['Guji', 'Kenya']))
     expect(google.popups).toHaveLength(1)
+  })
+
+  it('บันทึกหรือลบแก้วจากเมนู → สำรองเอง · ลบแล้วเป็นไฟล์ใหม่ ไฟล์เดิมยังมีแก้ว', async () => {
+    fastTimers()
+    await seed()
+    await backupToDrive({ tap: true })
+    render(<App />)
+    await act(() => newDrink())
+    await waitFor(() => expect(parse(google.backups[0].content).drinks).toHaveLength(1))
+    expect(google.backups).toHaveLength(1)
+    await act(() => db.drinks.clear())
+    await waitFor(() => expect(google.backups).toHaveLength(2))
+    expect(google.backups.map((f) => parse(f.content).drinks?.length)).toEqual([1, 0])
   })
 
   it('ปิดสวิตช์ → ไม่สำรองเอง', async () => {

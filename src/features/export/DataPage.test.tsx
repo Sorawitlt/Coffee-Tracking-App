@@ -1,7 +1,8 @@
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { addBean, addBrew, db, ensureDefaults, getSettings } from '../../db'
+import { addBean, addBrew, addDrink, db, ensureDefaults, getSettings } from '../../db'
 import { buildBackup, parseBackup } from '../../domain/backup'
+import { defaultSettings, getDrink, planDrink } from '../../domain/drinks'
 import DataPage from './DataPage'
 import { readFileText } from './files'
 
@@ -116,6 +117,18 @@ describe('ส่งออก CSV', () => {
     const text = await readFileText(downloads[0].blob)
     expect(text).toContain('Ethiopia Guji')
     expect(text).toContain('remaining_g')
+  })
+
+  it('แก้วที่ทำจากเมนู: มีปริมาณทุกส่วนและส่วนที่แก้', async () => {
+    const settings = defaultSettings(getDrink('esYen'))
+    await addDrink({ madeAt: '2026-12-31T08:00:00.000Z', drink: 'esYen', settings, amounts: planDrink(getDrink('esYen'), settings).amounts, taste: 'tooSweet', advice: { part: 'sweet', kind: 'lessSweet' } })
+    const { user } = setup()
+    await user.click(await screen.findByRole('button', { name: /แก้วที่ทำจากเมนู \(\.csv\)/ }))
+    await waitFor(() => expect(downloads).toHaveLength(1))
+    expect(downloads[0].name).toMatch(/^brew-log-drinks-.*\.csv$/)
+    const [head, row] = (await readFileText(downloads[0].blob)).replace('\uFEFF', '').trim().split('\r\n').map((l) => l.split(','))
+    const cell = (name: string) => row[head.indexOf(name)]
+    expect([cell('drink'), cell('condensed_g'), cell('brew_ice_g'), cell('added_sugar_g'), cell('fix')]).toEqual(['esYen', '39', '', '21.2', 'lessSweet'])
   })
 
   it('ไม่มีข้อมูล → ยังได้ไฟล์ที่มีแต่หัวคอลัมน์ (เปิดใน Excel ได้ ไม่ error)', async () => {

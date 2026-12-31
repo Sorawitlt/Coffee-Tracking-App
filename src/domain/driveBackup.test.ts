@@ -3,6 +3,7 @@ import {
   backupsToTrash, backupTarget, dataFingerprint, deviceLabel, driveFileName, driveProperties, isEmptyBackup, localDay, newerElsewhere,
   sortBackups, toDriveBackup, type DriveBackup,
 } from './driveBackup'
+import type { DrinkLog } from './drinks'
 import type { Bean, Brew } from './types'
 
 const at = (d: number, h = 9, m = 5) => new Date(2026, 11, d, h, m).toISOString()
@@ -36,7 +37,7 @@ describe('ชื่อไฟล์และป้ายกำกับ', () => {
     for (const [k, v] of Object.entries(props)) expect(new TextEncoder().encode(k + v).length).toBeLessThanOrEqual(124)
     expect(toDriveBackup({ id: 'f1', name: 'x.json', size: '321', appProperties: props })).toEqual({
       id: 'f1', name: 'x.json', size: 321, exportedAt: at(31), deviceId: '3f0c9a52-7a55-4a37-9d0a-0d8a6f0e5a11',
-      deviceLabel: 'Android tablet', counts: { beans: 1, gear: 0, recipes: 0, brews: 1 },
+      deviceLabel: 'Android tablet', counts: { beans: 1, gear: 0, recipes: 0, brews: 1, drinks: 0 },
     })
   })
 
@@ -67,6 +68,12 @@ describe('ลายนิ้วมือของข้อมูล', () => {
   it('ไม่มีข้อมูลผู้ใช้เลย = ว่าง', () => {
     expect(isEmptyBackup(file(at(31), [], []))).toBe(true)
     expect(isEmptyBackup(file(at(31), []))).toBe(false)
+  })
+  it('มีแต่แก้วจากเมนู = ไม่ว่าง', () => {
+    const onlyDrinks = file(at(31), [], [])
+    onlyDrinks.data.drinks = [{ id: 'd1' } as DrinkLog]
+    expect(isEmptyBackup(onlyDrinks)).toBe(false)
+    expect(driveProperties(onlyDrinks, phone).n_drinks).toBe('1')
   })
 })
 

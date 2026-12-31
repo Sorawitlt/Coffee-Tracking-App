@@ -24,6 +24,7 @@ interface Props {
   request?: BrewRequest
   /** เปิดคู่มือให้ช่วยเลือกวิธีสำหรับถุงที่เลือกอยู่ */
   onAskGuide?: (beanId?: string) => void
+  onAskMenu?: (beanId?: string) => void
 }
 
 interface Notice {
@@ -39,7 +40,7 @@ const noop = () => undefined
  * ตัวเซสชันเก็บใน localStorage ทุกครั้งที่เปลี่ยน → ปิด/เปิดแอปกลางคันแล้วกลับมาชงต่อได้
  * ฟอร์มบันทึกหลังชงมีส่วนชิม & ให้คะแนน แล้วต่อด้วยหน้าคำแนะนำ "ครั้งหน้าลอง …" (ขั้น 6)
  */
-export default function AssistantPage({ active = true, onGoToBeans, request, onAskGuide }: Props) {
+export default function AssistantPage({ active = true, onGoToBeans, request, onAskGuide, onAskMenu }: Props) {
   const t = useT()
   const [session, setSession] = useState<AssistantSession | undefined>(loadSession)
   const [saving, setSaving] = useState(false)
@@ -170,6 +171,7 @@ export default function AssistantPage({ active = true, onGoToBeans, request, onA
           onDone={noop}
           onGoToBeans={onGoToBeans}
           onAskGuide={onAskGuide}
+          onAskMenu={onAskMenu}
         />
       ) : finished && saving ? (
         <BrewForm

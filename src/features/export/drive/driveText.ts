@@ -22,6 +22,7 @@ const ERROR_KEY: Record<DriveErrorCode, MessageKey> = {
 
 export const driveErrorText = (code: DriveErrorCode, t: TFunction = tTh): string => t(ERROR_KEY[code])
 
-/** เช่น "42 บันทึกการชง · 3 เมล็ด" */
+/** เช่น "42 บันทึกการชง · 3 เมล็ด · 5 แก้วจากเมนู" */
 export const driveCountsText = (file: DriveBackup, t: TFunction = tTh): string =>
-  t('drive.fileCounts', { brews: file.counts.brews ?? 0, beans: file.counts.beans ?? 0 })
+  t('drive.fileCounts', { brews: file.counts.brews ?? 0, beans: file.counts.beans ?? 0 }) +
+  (file.counts.drinks ? t('backup.countsDrinks', { n: file.counts.drinks }) : '')
