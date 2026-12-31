@@ -99,10 +99,10 @@ it('หยิบทางเลือกสำรองมาใช้แทน�
   await screen.findByText(th['v.saved'])
   expect((await listDrinks())[0]).toMatchObject({ advice: { kind: 'moreShot' }, next: { shots: 2 } })
 
-  await press(/^ลบแก้ว/)
+  await press(/^ลบ แก้ว/)
   await press(th['h.no'])
   expect(await db.drinks.count()).toBe(1)
-  await press(/^ลบแก้ว/)
+  await press(/^ลบ แก้ว/)
   await press(th['h.yes'])
   await waitFor(async () => expect(await db.drinks.count()).toBe(0))
   await waitFor(() => expect(screen.queryByRole('heading', { name: th['h.title'] })).not.toBeInTheDocument())

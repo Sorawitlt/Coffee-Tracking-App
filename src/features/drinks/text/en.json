@@ -327,7 +327,7 @@
   "v.failed": "Could not save. Please try again.",
   "h.title": "Past cups",
   "h.use": "Use these",
-  "h.useAria": "Use the settings from {when}",
+  "h.useAria": "Use these amounts from {when}",
   "h.delete": "Delete",
   "h.deleteAria": "Delete the cup from {when}",
   "h.confirm": "Delete this cup for good?",
