@@ -269,7 +269,7 @@ export function BrewingScreen({ session, bean, onChange, onCancel, onEdit }: Pro
               <li
                 key={s.index}
                 aria-current={isCurrent ? 'step' : undefined}
-                className={`flex items-baseline gap-3 px-3 py-2 text-sm ${isCurrent ? 'bg-amber-100 font-semibold dark:bg-amber-950/60' : ''} ${done ? 'text-stone-400 line-through dark:text-stone-500' : ''}`}
+                className={`flex items-baseline gap-3 px-3 py-2 text-sm ${isCurrent ? 'bg-amber-100 font-semibold dark:bg-amber-950/60' : ''} ${done ? 'text-stone-600 line-through dark:text-stone-400' : ''}`}
               >
                 <span className="w-12 shrink-0 tabular-nums">{formatDuration(s.startSec)}</span>
                 <span className="flex-1">{stepTitle(s, t)}</span>

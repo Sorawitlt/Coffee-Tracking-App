@@ -33,4 +33,5 @@ jobs:
         with:
           name: lighthouse-report
           path: .audit/
+          include-hidden-files: true # โฟลเดอร์ขึ้นต้นด้วยจุด ไม่ใส่บรรทัดนี้ upload-artifact จะข้ามทั้งโฟลเดอร์
           if-no-files-found: ignore
