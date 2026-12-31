@@ -78,6 +78,8 @@ export function brewsToCsv(brews: readonly Brew[], beans: readonly Bean[], gear:
     // ต่อท้าย (ไม่แทรกกลาง) → สูตร/การอ้างคอลัมน์เดิมในชีตของผู้ใช้ไม่เลื่อน; ใช้ join กับไฟล์อุปกรณ์ได้
     { header: 'grinder_id', value: (r) => r.brew.grinderId },
     { header: 'brewer_id', value: (r) => r.brew.brewerId },
+    { header: 'recipe_id', value: (r) => r.brew.recipeId },
+    { header: 'ice_g', value: (r) => r.brew.iceG },
   ]
   return toCsv(rows, columns)
 }

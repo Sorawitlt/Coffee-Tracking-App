@@ -1,5 +1,5 @@
 import { formatRatio } from '../../domain/calc'
-import { METHOD_PROFILES } from '../../domain/methods'
+import { ESPRESSO_FAST_SEC, ESPRESSO_SLOW_SEC, METHOD_PROFILES } from '../../domain/methods'
 import type { Adjustment, Advice, AdviceKind, AdviceNote, Method } from '../../domain/types'
 import { tTh, type MessageKey, type TFunction } from '../../i18n'
 import { formatDuration, formatGrams } from '../format'
@@ -55,7 +55,9 @@ export function adjustmentText(adjustment: Adjustment, method: Method, t: TFunct
         from: formatRatio(adjustment.from),
         to: formatRatio(adjustment.to),
         dose: formatGrams(adjustment.doseG),
-        water: formatGrams(adjustment.waterG),
+        water: adjustment.iceG
+          ? t('advice.adj.waterIce', { water: formatGrams(adjustment.waterG), ice: formatGrams(adjustment.iceG) })
+          : formatGrams(adjustment.waterG),
       })
     case 'temp':
       return t(adjustment.deltaC > 0 ? 'advice.adj.tempHotter' : 'advice.adj.tempColder', {
@@ -88,11 +90,14 @@ export interface AdviceView {
   positive: boolean
 }
 
+/** เกณฑ์เวลามาตรฐาน — ใช้กับคำแนะนำที่ไม่ได้เก็บเกณฑ์ไว้ (สูตรมาตรฐาน และบันทึกเก่าทั้งหมด) */
+const STANDARD_LIMIT_SEC: Partial<Record<AdviceKind, number>> = { espressoFast: ESPRESSO_FAST_SEC, espressoSlow: ESPRESSO_SLOW_SEC }
+
 export function describeAdvice(advice: Advice, method: Method, t: TFunction = tTh): AdviceView {
   const action = advice.adjustment ? adjustmentText(advice.adjustment, method, t) : undefined
   const keepKey = KEEP_RECIPE_KEY[advice.kind]
   return {
-    diagnosis: t(ADVICE_DIAGNOSIS_KEY[advice.kind]),
+    diagnosis: t(ADVICE_DIAGNOSIS_KEY[advice.kind], { n: advice.limitSec ?? STANDARD_LIMIT_SEC[advice.kind] ?? 0 }),
     action,
     fallback: action ? undefined : keepKey ? t(keepKey) : advice.kind === 'needTasting' ? undefined : t(NO_ADJUSTMENT_KEY),
     alternatives: advice.alternatives.map((a) => adjustmentText(a, method, t)),

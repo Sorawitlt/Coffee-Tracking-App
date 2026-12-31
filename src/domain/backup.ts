@@ -162,7 +162,7 @@ const CATEGORIES = keysOf<Category>({ coffee: true, tea: true, other: true })
 const GRIND_HINTS = keysOf<GrindHint>({ veryFine: true, fine: true, mediumFine: true, medium: true, mediumCoarse: true, coarse: true })
 const STEP_ACTIONS = keysOf<StepAction>({
   bloom: true, pour: true, stir: true, swirl: true, steep: true, press: true,
-  extract: true, drawdown: true, heat: true, removeFromHeat: true, filter: true, custom: true,
+  preinfuse: true, soak: true, ramp: true, extract: true, decline: true, drawdown: true, heat: true, removeFromHeat: true, filter: true, custom: true,
 })
 const ADVICE_KINDS = keysOf<AdviceKind>({
   espressoFast: true, espressoSlow: true, uneven: true, underExtracted: true, overExtracted: true,
@@ -192,6 +192,7 @@ const steps: Check = {
         isStr(s.action) &&
         STEP_ACTIONS.includes(s.action as StepAction) &&
         (s.targetWaterG === undefined || s.targetWaterG === null || isNum(s.targetWaterG)) &&
+        [s.pressureBar, s.pressureFromBar].every((p) => p === undefined || p === null || (isNum(p) && p >= 0)) &&
         (s.label === undefined || s.label === null || isStr(s.label)),
     ),
   normalize: (v) =>
@@ -199,8 +200,14 @@ const steps: Check = {
       atSec: s.atSec,
       action: s.action,
       ...(s.targetWaterG == null ? {} : { targetWaterG: s.targetWaterG }),
+      ...(s.pressureBar == null ? {} : { pressureBar: s.pressureBar }),
+      ...(s.pressureFromBar == null ? {} : { pressureFromBar: s.pressureFromBar }),
       ...(s.label == null ? {} : { label: s.label }),
     })),
+}
+
+const timeRange: Check = {
+  test: (v) => Array.isArray(v) && v.length === 2 && v.every((n) => isNum(n) && n >= 0) && v[0] <= v[1],
 }
 
 const optNum = (v: unknown) => v === undefined || v === null || isNum(v)
@@ -211,7 +218,7 @@ function isAdjustment(v: unknown): v is Adjustment {
     case 'grind':
       return (v.direction === 'finer' || v.direction === 'coarser') && isNum(v.steps) && optNum(v.from) && optNum(v.to)
     case 'ratio':
-      return isNum(v.from) && isNum(v.to) && isNum(v.doseG) && isNum(v.waterG)
+      return isNum(v.from) && isNum(v.to) && isNum(v.doseG) && isNum(v.waterG) && optNum(v.iceG)
     case 'temp':
       return isNum(v.deltaC) && optNum(v.from) && optNum(v.to)
     case 'time':
@@ -228,6 +235,7 @@ function isAdvice(v: unknown): v is Advice {
     isObj(v) &&
     isStr(v.kind) &&
     ADVICE_KINDS.includes(v.kind as AdviceKind) &&
+    optNum(v.limitSec) &&
     (v.adjustment === undefined || isAdjustment(v.adjustment)) &&
     Array.isArray(v.alternatives) &&
     v.alternatives.every(isAdjustment) &&
@@ -287,6 +295,9 @@ const RECIPE_SCHEMA: Schema<Recipe> = {
   tempC: optional(num),
   grindHint: oneOf(GRIND_HINTS),
   totalTimeSec: nonNeg,
+  // เพิ่มทีหลัง (ไม่บังคับ) → ไฟล์สำรองเก่ายังนำเข้าได้
+  timeRangeSec: optional(timeRange),
+  iceG: optional(nonNeg),
   steps,
   createdAt: iso,
   updatedAt: iso,
@@ -304,6 +315,7 @@ const BREW_SCHEMA: Schema<Brew> = {
   brewerId: optional(str),
   doseG: pos,
   waterG: pos,
+  iceG: optional(nonNeg),
   yieldG: optional(nonNeg),
   grindSetting: optional(num),
   tempC: optional(num),

@@ -1,4 +1,4 @@
-import { DEFAULT_RECIPES } from '../domain/recipes'
+import { BUILT_IN_RECIPES, DEFAULT_RECIPES } from '../domain/recipes'
 import type { Bean } from '../domain/types'
 import { addBrew, deleteBrew, updateBrew, type BrewInput } from './brews'
 import { db } from './db'
@@ -61,10 +61,10 @@ describe('schema', () => {
 })
 
 describe('ensureDefaults', () => {
-  it('เพิ่มสูตรตั้งต้น 8 แบบ + การตั้งค่า และเรียกซ้ำได้ไม่ซ้ำซ้อน', async () => {
+  it('เพิ่มสูตรทั้งหมดของแอป + การตั้งค่า และเรียกซ้ำได้ไม่ซ้ำซ้อน', async () => {
     await ensureDefaults()
     await ensureDefaults()
-    expect(await db.recipes.count()).toBe(DEFAULT_RECIPES.length)
+    expect(await db.recipes.count()).toBe(BUILT_IN_RECIPES.length)
     expect(await db.recipes.get('default-v60')).toEqual(DEFAULT_RECIPES.find((r) => r.method === 'v60'))
     expect(await db.settings.get('app')).toEqual(DEFAULT_SETTINGS)
   })

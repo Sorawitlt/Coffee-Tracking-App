@@ -1,0 +1,136 @@
+{
+  "app": "brew-log",
+  "formatVersion": 1,
+  "exportedAt": "2026-11-13T00:00:00.000Z",
+  "data": {
+    "beans": [
+      {
+        "archived": false,
+        "name": "Ethiopia Guji",
+        "roaster": "Roast Co",
+        "origin": "Ethiopia",
+        "roastLevel": "light",
+        "roastDate": "2026-11-01",
+        "weightG": 250,
+        "priceTotal": 500,
+        "currency": "THB",
+        "category": "coffee",
+        "remainingG": 199,
+        "id": "2feb908e-62de-416e-91fa-d3e540b0edf2",
+        "createdAt": "2026-12-31T02:12:49.719Z",
+        "updatedAt": "2026-12-31T02:12:49.728Z"
+      }
+    ],
+    "gear": [
+      {
+        "type": "grinder",
+        "name": "DF64",
+        "grindScale": {
+          "min": 0,
+          "max": 90,
+          "step": 1
+        },
+        "id": "dd3f9d04-e66e-4bc9-b063-b0c73a98095d",
+        "createdAt": "2026-12-31T02:12:49.720Z",
+        "updatedAt": "2026-12-31T02:12:49.720Z"
+      }
+    ],
+    "recipes": [
+      {
+        "id": "my-long-shot",
+        "method": "espresso",
+        "category": "coffee",
+        "isDefault": false,
+        "grindHint": "veryFine",
+        "createdAt": "2026-11-02T00:00:00.000Z",
+        "updatedAt": "2026-11-02T00:00:00.000Z",
+        "name": "ช็อตยาวของฉัน",
+        "doseG": 18,
+        "waterG": 45,
+        "tempC": 93,
+        "totalTimeSec": 50,
+        "steps": [
+          {
+            "atSec": 0,
+            "action": "extract",
+            "targetWaterG": 45
+          }
+        ]
+      }
+    ],
+    "brews": [
+      {
+        "flavorTags": [],
+        "isBest": false,
+        "beanId": "2feb908e-62de-416e-91fa-d3e540b0edf2",
+        "grinderId": "dd3f9d04-e66e-4bc9-b063-b0c73a98095d",
+        "grindSetting": 15,
+        "brewedAt": "2026-11-10T01:00:00.000Z",
+        "method": "espresso",
+        "recipeId": "default-espresso",
+        "doseG": 18,
+        "waterG": 36,
+        "tempC": 93,
+        "totalTimeSec": 15,
+        "advice": {
+          "kind": "espressoFast",
+          "adjustment": {
+            "variable": "grind",
+            "direction": "finer",
+            "steps": 1,
+            "from": 15,
+            "to": 14
+          },
+          "alternatives": [],
+          "notes": []
+        },
+        "id": "3fe285fe-4ae7-4ca4-b486-c54bae57c868",
+        "createdAt": "2026-12-31T02:12:49.722Z",
+        "updatedAt": "2026-12-31T02:12:49.722Z"
+      },
+      {
+        "flavorTags": [
+          "citrus"
+        ],
+        "isBest": true,
+        "beanId": "2feb908e-62de-416e-91fa-d3e540b0edf2",
+        "grinderId": "dd3f9d04-e66e-4bc9-b063-b0c73a98095d",
+        "grindSetting": 15,
+        "brewedAt": "2026-11-11T01:00:00.000Z",
+        "method": "v60",
+        "doseG": 15,
+        "waterG": 240,
+        "tempC": 94,
+        "totalTimeSec": 175,
+        "rating": 5,
+        "balance": 0,
+        "id": "5e6ef1bd-beb4-4992-96b6-c1b403b11a09",
+        "createdAt": "2026-12-31T02:12:49.726Z",
+        "updatedAt": "2026-12-31T02:12:49.726Z"
+      },
+      {
+        "flavorTags": [],
+        "isBest": false,
+        "beanId": "2feb908e-62de-416e-91fa-d3e540b0edf2",
+        "grinderId": "dd3f9d04-e66e-4bc9-b063-b0c73a98095d",
+        "grindSetting": 15,
+        "brewedAt": "2026-11-12T01:00:00.000Z",
+        "method": "espresso",
+        "recipeId": "my-long-shot",
+        "doseG": 18,
+        "waterG": 45,
+        "tempC": 93,
+        "totalTimeSec": 50,
+        "id": "9e49a4d0-623a-4cc0-a8b1-99a14502c6df",
+        "createdAt": "2026-12-31T02:12:49.728Z",
+        "updatedAt": "2026-12-31T02:12:49.728Z"
+      }
+    ],
+    "settings": {
+      "language": "th",
+      "units": "metric",
+      "theme": "system",
+      "defaultMethod": "v60"
+    }
+  }
+}

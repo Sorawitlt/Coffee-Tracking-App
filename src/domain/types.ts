@@ -19,6 +19,7 @@ export const METHODS = [
   'espresso',
   'v60',
   'kalita',
+  'flatBottom',
   'chemex',
   'aeropress',
   'frenchPress',
@@ -93,7 +94,16 @@ export type StepAction =
   | 'swirl'
   | 'steep'
   | 'press'
+  /** Espresso: พรีอินฟิวส์ — แรงดันต่ำให้ผงชุ่มทั่วก่อน */
+  | 'preinfuse'
+  /** Espresso: หยุดดันน้ำ ปล่อยให้ผงแช่ (Blooming) */
+  | 'soak'
+  /** Espresso: ไล่แรงดันขึ้น */
+  | 'ramp'
+  /** Espresso: สกัดที่แรงดันคงที่ */
   | 'extract'
+  /** Espresso: ผ่อนแรงดันลง */
+  | 'decline'
   | 'drawdown'
   | 'heat'
   | 'removeFromHeat'
@@ -106,6 +116,10 @@ export interface RecipeStep {
   action: StepAction
   /** น้ำหนักน้ำสะสมเป้าหมายบนตาชั่ง (g) เมื่อจบขั้นนี้ */
   targetWaterG?: number
+  /** Espresso: แรงดันเป้าหมาย (บาร์) — ถ้าแรงดันเปลี่ยนระหว่างขั้น คือค่าตอนจบขั้น */
+  pressureBar?: number
+  /** Espresso: แรงดันตอนเริ่มขั้น (บาร์) — ใส่เมื่อแรงดันไล่ขึ้น/ผ่อนลงระหว่างขั้นเท่านั้น */
+  pressureFromBar?: number
   /** ข้อความอิสระสำหรับสูตรของผู้ใช้ (สูตรตั้งต้นใช้ `action` แปลผ่าน i18n) */
   label?: string
 }
@@ -125,6 +139,13 @@ export interface Recipe extends Timestamps {
   grindHint: GrindHint
   /** เวลาชงเป้าหมาย (วินาที) */
   totalTimeSec: number
+  /**
+   * ช่วงเวลาที่ถือว่าปกติของสูตรนี้ (วินาที) — ไม่ระบุ = ใช้ช่วงของวิธีชง
+   * สูตรที่เร็วหรือช้ากว่าปกติโดยตั้งใจ (เช่น Turbo, Blooming) ต้องระบุ คำแนะนำหลังชงจึงไม่ตัดสินผิด
+   */
+  timeRangeSec?: readonly [number, number]
+  /** น้ำแข็งในเหยือก (g) สำหรับสูตรเย็น — ไม่รวมอยู่ใน `waterG` */
+  iceG?: number
   steps: RecipeStep[]
 }
 
@@ -143,6 +164,8 @@ export interface Brew extends Timestamps {
   doseG: number
   /** น้ำที่ใช้ชง (g) — สำหรับ Espresso คือน้ำหนักช็อต (beverage) */
   waterG: number
+  /** น้ำแข็งในเหยือก (g) — เฉพาะสูตรเย็น, ไม่รวมอยู่ใน `waterG` */
+  iceG?: number
   /** น้ำหนักเครื่องดื่มที่ชั่งได้จริง (g) — ไม่ระบุ = ประมาณจากสูตร */
   yieldG?: number
   grindSetting?: number
@@ -187,9 +210,9 @@ export interface Settings {
 // --- Dial-in Advisor ---
 
 export type AdviceKind =
-  /** Espresso ไหลเร็ว < 20 s */
+  /** Espresso ไหลเร็วกว่าที่สูตรตั้งไว้ (สูตรมาตรฐาน < 20 s) */
   | 'espressoFast'
-  /** Espresso ไหลช้า > 35 s */
+  /** Espresso ไหลช้ากว่าที่สูตรตั้งไว้ (สูตรมาตรฐาน > 35 s) */
   | 'espressoSlow'
   /** สกัดไม่สม่ำเสมอ (Channeling) */
   | 'uneven'
@@ -210,7 +233,7 @@ export type AdviceKind =
 
 export type Adjustment =
   | { variable: 'grind'; direction: 'finer' | 'coarser'; steps: number; from?: number; to?: number }
-  | { variable: 'ratio'; from: number; to: number; doseG: number; waterG: number }
+  | { variable: 'ratio'; from: number; to: number; doseG: number; waterG: number; iceG?: number }
   | { variable: 'temp'; deltaC: number; from?: number; to?: number }
   | { variable: 'time'; deltaSec: number; from?: number; to?: number }
   | { variable: 'technique' }
@@ -223,5 +246,7 @@ export interface Advice {
   adjustment?: Adjustment
   /** ทางเลือกสำรองเรียงตามลำดับความสำคัญ */
   alternatives: Adjustment[]
+  /** เกณฑ์เวลา (วินาที) ที่ใช้ตัดสิน espressoFast/espressoSlow — ไม่มี = เกณฑ์มาตรฐาน 20/35 (รวมบันทึกเก่า) */
+  limitSec?: number
   notes: AdviceNote[]
 }

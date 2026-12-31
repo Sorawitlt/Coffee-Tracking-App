@@ -40,7 +40,7 @@ Installing makes it open like a normal app, work offline, and **lowers the risk 
 
 | Part | What's in it | Where it's used |
 |------|--------------|-----------------|
-| **Gear**, 42 models | Grinders (e.g. DF64 Gen 2, Niche Zero, Comandante C40, 1Zpresso, Baratza, Fellow) · brewers & espresso (e.g. Flair 58 Plus 2, Hario V60, AeroPress, Gaggia, La Marzocco) · kettles · scales · filters | Gear form → auto-fill + spec card |
+| **Gear**, 43 models | Grinders (e.g. DF64 Gen 2, Niche Zero, Comandante C40, 1Zpresso, Baratza, Fellow) · brewers & espresso (e.g. Flair 58 Plus 2, Hario V60, AeroPress, Gaggia, La Marzocco) · kettles · scales · filters | Gear form → auto-fill + spec card |
 | **Maker's recommended grind** | Only where the maker publishes it (e.g. Comandante: espresso 7–13 clicks) | Brew form → under "Grind setting" you see "Maker suggests …" for the chosen method |
 | **Varieties** | International, from World Coffee Research (Typica, Bourbon, Geisha …) + Thai varieties from the Department of Agriculture (Chiang Mai 80, Chumphon 2 …) | Bean form → "Variety" suggestions |
 | **Origins** | Producing countries + Thai origins (e.g. Chiang Rai – Doi Chaang / Doi Tung, per the GI register) | Bean form → "Origin" suggestions |
@@ -51,6 +51,37 @@ Installing makes it open like a normal app, work offline, and **lowers the risk 
 - **Gear you added earlier** — open it; the app guesses the model from its name ("Is it one of these?"). Tap to link.
 - **No roaster list** — roasters change too often to keep accurate. The "Roaster" field suggests names you entered before.
 - Full list with links: [docs/CATALOG.md](CATALOG.md)
+
+### 2.2 Choose a recipe / technique
+
+Below the method there is a **Recipe / technique** field. Picking one fills in coffee, water, temperature and steps (if you've brewed that recipe before, you get your last values for it).
+
+| Method | Recipe | Coffee : water/shot | Time |
+|--------|--------|---------------------|------|
+| Espresso | Flat 9 bar (starter) | 18 g → 36 g | 25–30 s |
+| Espresso | Preinfusion 3, then 7 bar (Flair) | 18 g → 40 g | 25–40 s |
+| Espresso | Declining pressure (Decent) | 18 g → 36 g | 25–35 s |
+| Espresso | Lever style 3 → 9 → 6.8 bar | 18 g → 36 g | 30–50 s |
+| Espresso | Low pressure 6 bar | 18 g → 36 g | 30–40 s |
+| Espresso | Blooming (Scott Rao) | 18 g → 36 g | 60–70 s |
+| Espresso | Turbo 6 bar (2020 research) | 15 g → 40 g | 10–20 s |
+| Espresso | Allongé 1:5 (Scott Rao) | 18 g → 90 g | 30–40 s |
+| Espresso | Ristretto 1:1 for dark roasts | 18 g → 18 g | 40–60 s |
+| V60 | 4:6 (Tetsu Kasuya) | 20 g : 300 g | 3:30 |
+| V60 | Pulse pour (James Hoffmann) | 15 g : 250 g | about 3:00 |
+| V60 | Single pour (Scott Rao) | 22 g : 360 g | 2:00–4:00 |
+| V60 | Iced (James Hoffmann) | 16 g : 150 g + 100 g ice | 2:30–3:00 |
+| Kalita Wave | Pulse pour (Stumptown) | 21 g : 345 g | about 3:00 |
+| Flat-bottom (B75) | Three pours (Timemore, starter) | 15 g : 225 g | about 2:30 |
+| Flat-bottom (B75) | Two pours (The Basic Barista) | 15 g : 250 g | 2:30–3:00 |
+| Flat-bottom (B75) | Single pour (Eight Ounce) | 15 g : 245 g | about 2:30 |
+| Flat-bottom (B75) | Fast four pours (Du Jianing) | 16 g : 240 g | 1:40 |
+
+- **Pressure chart** (espresso): see it before you start; while the timer runs, a marker shows how many bar you should be at. Works with any lever machine that has a gauge.
+- **Steps and sources**: open it for links to the source, and for what the source leaves out or disagrees on (values the app had to set).
+- **Iced recipes** have a separate ice field. The ratio already counts the ice.
+- **Advice after brewing uses the chosen recipe's own limits**, so a 15-second turbo or a 65-second blooming shot isn't called a fault.
+- Changing recipe clears the grind setting, because each recipe needs its own.
 
 ---
 
@@ -97,7 +128,7 @@ Installing makes it open like a normal app, work offline, and **lowers the risk 
 | **Move to a new device** | Old device: download backup → New device: **Restore data** and choose that file. |
 | **Analyze in Excel** | **Export CSV** → double-click to open in Excel (Thai text displays correctly). |
 | **Use in Google Sheets** | Export CSV → Google Sheets: **File → Import → Upload**. |
-| **Gear register / ERP** | **⚙️ Gear (.csv)** has separate `brand`, `model` and `catalog_id` columns → use it as an asset register or map it to material codes in an ERP (e.g. SAP). The brews file has `grinder_id` and `brewer_id` to join on. |
+| **Gear register / ERP** | **⚙️ Gear (.csv)** has separate `brand`, `model` and `catalog_id` columns → use it as an asset register or map it to material codes in an ERP (e.g. SAP). The brews file has `grinder_id` and `brewer_id` to join on, and `recipe_id` for the recipe used. |
 
 > ⚠️ Restore **replaces** all data on that device — use **Back up current data first** before confirming.
 

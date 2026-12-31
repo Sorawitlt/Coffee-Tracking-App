@@ -206,6 +206,42 @@ async function runAxe(browser) {
     while (await viewTable.count()) await viewTable.first().click()
     await scan('สรุป (มุมมองตาราง)')
 
+    // --- เลือกสูตร/เทคนิค (ภาษาไทย) + ภาพหน้าจอเต็มหน้าเก็บใน .audit/ ให้คนดูด้วยตา ---
+    const shot = (name) => page.screenshot({ path: `${OUT_DIR}/${colorScheme}-${name}.png`, fullPage: true })
+    const pickRecipe = async (method, recipeId) => {
+      await page.getByLabel(both('common.method')).selectOption(method)
+      await page.getByLabel(both('recipe.pick')).selectOption(recipeId)
+    }
+    await page.getByRole('button', { name: both('app.language.switchTo') }).click()
+    // การชงจากด้านบนยังค้างที่หน้าสรุป → ทิ้งแล้วเปิดใหม่ให้กลับมาที่หน้าเตรียมชง
+    await page.evaluate(() => localStorage.removeItem('brewlog.assistant.session'))
+    await page.reload()
+    await page.locator('nav').waitFor()
+    await nav(0)
+    await pickRecipe('espresso', 'espresso-lever')
+    await shot('recipe-espresso-lever')
+    await page.getByText(both('recipe.details')).click()
+    await scan('ชง — สูตรแรงดันแบบคันโยก + ขั้นตอนและที่มา')
+    await shot('recipe-espresso-details')
+    await pickRecipe('v60', 'v60-iced')
+    await scan('ชง — สูตรดริปเย็น (มีช่องน้ำแข็ง)')
+    await shot('recipe-v60-iced')
+    await pickRecipe('espresso', 'espresso-lever')
+    await click(both('brew.form.start'))
+    await click(both('assistant.start'))
+    // เลื่อนเวลาเริ่มย้อนไป 30 วินาทีแล้วเปิดแอปใหม่ → อยู่ในช่วงผ่อนแรงดัน (และได้ตรวจการกลับมาชงต่อด้วย)
+    await page.evaluate(() => {
+      const key = 'brewlog.assistant.session'
+      const s = JSON.parse(localStorage.getItem(key))
+      s.timer.startedAtMs -= 30_000
+      s.startedAtMs -= 30_000
+      localStorage.setItem(key, JSON.stringify(s))
+    })
+    await page.reload()
+    await page.getByRole('timer').waitFor()
+    await scan('จับเวลา — ช่วงผ่อนแรงดัน')
+    await shot('brewing-espresso-lever')
+
     if (errors.length) fail(`[${colorScheme}] console error: ${[...new Set(errors)].join(' | ')}`)
     await context.close()
   }

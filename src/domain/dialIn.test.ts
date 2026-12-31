@@ -1,4 +1,5 @@
 import { advise, adviceToStore, adviseForBrew, dialInInputFromBrew, type DialInInput } from './dialIn'
+import { BUILT_IN_RECIPES, getBuiltInRecipe, getDefaultRecipe, recipeTimeRange } from './recipes'
 
 const v60: DialInInput = { method: 'v60', doseG: 15, waterG: 240, tempC: 94, totalTimeSec: 180, grindSetting: 20 }
 const espresso: DialInInput = { method: 'espresso', doseG: 18, waterG: 36, tempC: 93, grindSetting: 10 }
@@ -222,5 +223,54 @@ describe('adviceToStore — คำแนะนำที่เก็บกับ�
   it('Espresso ไหลเร็วเกินไป → เก็บคำแนะนำได้แม้ไม่ได้ชิม (เวลาเป็นค่าที่วัดจริง)', () => {
     const a = adviceToStore({ ...brew, method: 'espresso', waterG: 36, doseG: 18, totalTimeSec: 15 })
     expect(a?.kind).toBe('espressoFast')
+  })
+})
+
+describe('คำแนะนำตามสูตรที่เลือก', () => {
+  const shot = (recipeId: string | undefined, totalTimeSec: number, over = {}) => ({
+    method: 'espresso' as const, recipeId, doseG: 18, waterG: 36, grindSetting: 12, grinderId: 'g', tempC: 92, totalTimeSec,
+    brewedAt: '2026-11-09T01:00:00.000Z', ...over,
+  })
+  const kindOf = (recipeId: string, sec: number, over = {}) =>
+    adviseForBrew(shot(recipeId, sec, over), { recipe: getBuiltInRecipe(recipeId) }).kind
+
+  it('Turbo จบ 15 วินาที และ Blooming จบ 65 วินาที ไม่ถูกฟ้องว่าเร็ว/ช้าผิดปกติ', () => {
+    expect(kindOf('espresso-turbo', 15, { rating: 5 })).toBe('best')
+    expect(kindOf('espresso-blooming', 65, { rating: 5 })).toBe('best')
+    expect(kindOf('espresso-lever', 45, { rating: 3 })).toBe('balanced')
+    // เวลาเดียวกันในสูตรมาตรฐานยังถือว่าผิดปกติเหมือนเดิม
+    expect(kindOf('default-espresso', 15, { rating: 5 })).toBe('espressoFast')
+    expect(kindOf('default-espresso', 65, { rating: 5 })).toBe('espressoSlow')
+  })
+
+  it('ออกนอกช่วงของสูตรตัวเองจริง ๆ ยังเตือน พร้อมเกณฑ์ของสูตรนั้น', () => {
+    const slowTurbo = adviseForBrew(shot('espresso-turbo', 28), { recipe: getBuiltInRecipe('espresso-turbo') })
+    expect(slowTurbo).toMatchObject({ kind: 'espressoSlow', limitSec: 25, adjustment: { direction: 'coarser' } })
+    const fastBloom = adviseForBrew(shot('espresso-blooming', 30), { recipe: getBuiltInRecipe('espresso-blooming') })
+    expect(fastBloom).toMatchObject({ kind: 'espressoFast', limitSec: 55, adjustment: { direction: 'finer' } })
+  })
+
+  it('ผลชิมของสูตรที่เวลาปกติยังใช้กฎเดิม (เปรี้ยว → บดละเอียดขึ้น)', () => {
+    expect(kindOf('espresso-turbo', 15, { balance: -1 })).toBe('underExtracted')
+  })
+
+  it.each(BUILT_IN_RECIPES.filter((r) => r.method === 'espresso').map((r) => [r.id, r] as const))(
+    '%s: ชงตามเวลาเป้าหมายและทั้งช่วงของสูตร ไม่มีคำเตือนเรื่องเวลา',
+    (id, recipe) => {
+      for (const sec of [recipe.totalTimeSec, ...recipeTimeRange(recipe)]) {
+        expect(adviseForBrew(shot(id, sec), { recipe }).kind).toBe('needTasting')
+      }
+    },
+  )
+
+  it('สูตรมาตรฐานไม่เก็บเกณฑ์เพิ่ม → คำแนะนำเหมือนบันทึกเก่าทุกฟิลด์; สูตรของวิธีอื่นถูกเมิน', () => {
+    expect(adviseForBrew(shot('default-espresso', 15), { recipe: getDefaultRecipe('espresso') })).not.toHaveProperty('limitSec')
+    expect(adviseForBrew(shot(undefined, 15))).not.toHaveProperty('limitSec')
+    expect(adviseForBrew(shot(undefined, 15), { recipe: getDefaultRecipe('v60') }).kind).toBe('espressoFast')
+  })
+
+  it('สูตรเย็น: อัตราส่วนนับน้ำแข็ง และปรับแค่กาแฟ', () => {
+    const a = advise({ method: 'v60', doseG: 16, waterG: 150, iceG: 100, body: -1 })
+    expect(a).toMatchObject({ kind: 'tooWeak', adjustment: { variable: 'ratio', from: 15.63, to: 15, doseG: 16.7, waterG: 150, iceG: 100 } })
   })
 })

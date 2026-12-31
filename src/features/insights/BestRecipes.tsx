@@ -1,18 +1,21 @@
 import { brewMetrics, formatRatio } from '../../domain/calc'
 import { bestRecipes } from '../../domain/insights'
-import type { Bean, Brew } from '../../domain/types'
+import type { Bean, Brew, Recipe } from '../../domain/types'
 import { formatDuration, formatGrams } from '../format'
 import { useI18n } from '../../i18n/I18nProvider'
 import { FLAVOR_TAG_KEY, METHOD_LABEL } from '../labels'
+import { brewRecipeName } from '../recipe/recipeText'
 import { isFlavorTag } from '../../domain/flavors'
 
 interface Props {
   brews: readonly Brew[]
   beans: ReadonlyMap<string, Bean>
+  /** สูตรทั้งหมด — ใช้หาชื่อสูตรของผู้ใช้ */
+  library?: readonly Recipe[]
 }
 
 /** สูตรที่ดีที่สุดของแต่ละ (เมล็ด + วิธีชง) — ติดดาวไว้ใช้ตามนั้น ไม่ติดดาวแอปเลือกครั้งที่คะแนนสูงสุดให้ */
-export function BestRecipes({ brews, beans }: Props) {
+export function BestRecipes({ brews, beans, library }: Props) {
   const { t } = useI18n()
   const recipes = bestRecipes(brews)
 
@@ -28,6 +31,7 @@ export function BestRecipes({ brews, beans }: Props) {
           {recipes.map(({ brew, starred }) => {
             const bean = beans.get(brew.beanId)
             const m = brewMetrics(brew, bean)
+            const recipeName = brewRecipeName(brew, t, library)
             const details = [
               brew.grindSetting !== undefined && t('brew.card.grind', { value: formatGrams(brew.grindSetting) }),
               brew.tempC !== undefined && `${formatGrams(brew.tempC)} °C`,
@@ -48,9 +52,10 @@ export function BestRecipes({ brews, beans }: Props) {
                   </div>
                   <p className="mt-0.5 text-sm font-medium text-amber-800 dark:text-amber-300">
                     {t(starred ? 'best.starred' : 'best.topRated')}
+                    {recipeName && ` · ${recipeName}`}
                   </p>
                   <p className="mt-1 text-base tabular-nums">
-                    {formatGrams(brew.doseG)} g : {formatGrams(brew.waterG)} g
+                    {formatGrams(brew.doseG)} g : {formatGrams(brew.waterG)} g{brew.iceG !== undefined && t('assistant.iceShort', { g: formatGrams(brew.iceG) })}
                     <span className="ml-2 font-semibold">{formatRatio(m.ratio)}</span>
                   </p>
                   {details.length > 0 && <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">{details.join(' · ')}</p>}

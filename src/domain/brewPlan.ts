@@ -25,11 +25,17 @@ export interface PlanStep {
   targetWaterG?: number
   /** น้ำที่ต้องเทเพิ่มในขั้นนี้ (g) = เป้าขั้นนี้ − เป้าขั้นก่อนหน้า */
   pourG?: number
+  /** Espresso: แรงดันเป้าหมายตอนจบขั้น (บาร์) */
+  pressureBar?: number
+  /** Espresso: แรงดันตอนเริ่มขั้น (บาร์) — มีเฉพาะขั้นที่แรงดันเปลี่ยน */
+  pressureFromBar?: number
 }
 
 export interface BrewPlan {
   /** เวลาชงเป้าหมาย (วินาที) */
   totalTimeSec: number
+  /** ช่วงเวลาปกติของสูตร (วินาที) — ไม่มี = เซสชันเก่า ใช้ช่วงของวิธีชงแทน */
+  timeRangeSec?: readonly [number, number]
   steps: PlanStep[]
 }
 
@@ -54,7 +60,7 @@ export function scaleSteps(steps: readonly RecipeStep[], fromWaterG: number, toW
 
 /** สร้างไทม์ไลน์จากสูตร ณ ปริมาณน้ำที่ผู้ใช้ตั้ง */
 export function buildPlan(
-  recipe: Pick<Recipe, 'waterG' | 'steps' | 'totalTimeSec'>,
+  recipe: Pick<Recipe, 'waterG' | 'steps' | 'totalTimeSec' | 'timeRangeSec'>,
   { waterG }: { waterG: number },
 ): BrewPlan {
   // sort เป็น stable → ขั้นที่เวลาเท่ากันคงลำดับเดิม
@@ -69,6 +75,8 @@ export function buildPlan(
     const step: PlanStep = { index: i, action: s.action, startSec: s.atSec }
     if (s.label) step.label = s.label
     if (endSec !== undefined) step.endSec = endSec
+    if (s.pressureBar !== undefined) step.pressureBar = s.pressureBar
+    if (s.pressureFromBar !== undefined) step.pressureFromBar = s.pressureFromBar
     if (s.targetWaterG !== undefined) {
       step.targetWaterG = s.targetWaterG
       step.pourG = Math.max(0, roundTo(s.targetWaterG - previousTarget, 1))
@@ -77,7 +85,9 @@ export function buildPlan(
     return step
   })
 
-  return { totalTimeSec: recipe.totalTimeSec, steps }
+  const plan: BrewPlan = { totalTimeSec: recipe.totalTimeSec, steps }
+  if (recipe.timeRangeSec) plan.timeRangeSec = recipe.timeRangeSec
+  return plan
 }
 
 // ---------- ตำแหน่งบนไทม์ไลน์ ----------
@@ -100,6 +110,46 @@ export function secondsUntilNextStep(plan: BrewPlan, elapsedSec: number): number
 export function secondsLeftInStep(plan: BrewPlan, elapsedSec: number): number | undefined {
   const step = plan.steps[stepIndexAt(plan, elapsedSec)]
   return step?.endSec === undefined ? undefined : Math.max(0, step.endSec - elapsedSec)
+}
+
+// ---------- แรงดัน (Espresso) ----------
+
+/** จุดบนกราฟแรงดัน — เส้นใหม่เริ่มทุกครั้งที่มีช่วงไม่ดันน้ำคั่น (Blooming) */
+export interface PressurePoint {
+  sec: number
+  bar: number
+}
+
+type PressureStep = Pick<PlanStep, 'startSec' | 'endSec' | 'pressureBar' | 'pressureFromBar'>
+
+/**
+ * เส้นแรงดันตามเวลา — แต่ละเส้นคือช่วงที่ดันน้ำต่อเนื่องกัน
+ * แผนที่ไม่มีข้อมูลแรงดัน (ดริป, สูตรของผู้ใช้รุ่นเก่า) = ไม่มีเส้น
+ */
+export function pressureSegments(steps: readonly PressureStep[]): PressurePoint[][] {
+  const segments: PressurePoint[][] = []
+  let current: PressurePoint[] = []
+  for (const s of steps) {
+    if (s.pressureBar === undefined) {
+      if (current.length > 0) segments.push(current)
+      current = []
+      continue
+    }
+    current.push({ sec: s.startSec, bar: s.pressureFromBar ?? s.pressureBar })
+    current.push({ sec: s.endSec ?? s.startSec, bar: s.pressureBar })
+  }
+  if (current.length > 0) segments.push(current)
+  return segments
+}
+
+/** แรงดันเป้าหมาย ณ วินาทีนั้น (บาร์) — ช่วงที่ไม่ดันน้ำหรือไม่มีข้อมูล = undefined */
+export function pressureAt(plan: BrewPlan, elapsedSec: number): number | undefined {
+  const step = plan.steps[stepIndexAt(plan, elapsedSec)]
+  if (step?.pressureBar === undefined) return undefined
+  const from = step.pressureFromBar ?? step.pressureBar
+  if (step.endSec === undefined || step.endSec <= step.startSec) return step.pressureBar
+  const progress = Math.min(1, Math.max(0, (elapsedSec - step.startSec) / (step.endSec - step.startSec)))
+  return roundTo(from + (step.pressureBar - from) * progress, 1)
 }
 
 // ---------- สัญญาณเตือน ----------
@@ -162,9 +212,21 @@ export const RATIO_PRESETS: Record<Method, readonly number[]> = {
   espresso: [1.5, 2, 2.5, 3],
   v60: [15, 16, 17, 18],
   kalita: [15, 16, 17, 18],
+  flatBottom: [15, 16, 17, 18],
   chemex: [15, 16, 17, 18],
   aeropress: [13, 14, 15, 16],
   frenchPress: [12, 14, 15, 16],
   moka: [7, 8, 9, 10],
   coldBrew: [5, 8, 12, 15],
+}
+
+/** น้ำทั้งหมดที่กลายเป็นเครื่องดื่ม (น้ำ + น้ำแข็ง) ของสูตร หารด้วยกาแฟ */
+const recipeRatio = (r: Pick<Recipe, 'doseG' | 'waterG' | 'iceG'>) => roundTo((r.waterG + (r.iceG ?? 0)) / r.doseG, 1)
+
+/** ปุ่มลัดของสูตรที่เลือก — สูตรที่ใช้อัตราส่วนต่างจากชุดมาตรฐานได้ปุ่มของตัวเองเพิ่ม (เช่น Allongé 1:5) */
+export function ratioPresets(recipe: Pick<Recipe, 'method' | 'id' | 'doseG' | 'waterG' | 'iceG'>): readonly number[] {
+  const base = RATIO_PRESETS[recipe.method]
+  if (recipe.id === `default-${recipe.method}`) return base
+  const own = recipeRatio(recipe)
+  return base.some((x) => Math.abs(x - own) < 0.05) ? base : [...base, own].sort((a, b) => a - b)
 }

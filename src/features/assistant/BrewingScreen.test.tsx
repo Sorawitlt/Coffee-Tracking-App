@@ -208,7 +208,7 @@ describe('Espresso', () => {
 
   it('ขั้นเดียว “สกัดช็อต” เป้า 36 g และเตือนเมื่อถึงเวลาเป้าหมาย 28 วินาที', async () => {
     render(<Harness initial={sessionOf(espresso)} />)
-    expect(screen.getByText(/ขั้นแรก: สกัดช็อต ช็อตถึง 36 g/)).toBeInTheDocument()
+    expect(screen.getByText(/ขั้นแรก: สกัดช็อต 9 บาร์ ช็อตถึง 36 g/)).toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: '▶ เริ่มจับเวลา' }))
     expect(panel().getByText('สกัดช็อต')).toBeInTheDocument()
     expect(panel().getByText('ช็อตถึง 36 g', { exact: false })).toBeInTheDocument()

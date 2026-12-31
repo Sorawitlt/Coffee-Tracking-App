@@ -60,6 +60,19 @@ export const METHOD_PROFILES: Record<Method, MethodProfile> = {
     ratioAdjusts: 'dose',
     grindHint: 'medium',
   },
+  // ดริปเปอร์ก้นแบนไหลเร็ว เช่น Timemore B75 — ช่วงอุณหภูมิตามผู้ผลิต (90–94 °C)
+  flatBottom: {
+    method: 'flatBottom',
+    category: 'coffee',
+    style: 'percolation',
+    targets: 'filter',
+    tempRangeC: [90, 94],
+    timeRangeSec: [120, 180],
+    timeStepSec: 15,
+    ratioStep: 1,
+    ratioAdjusts: 'dose',
+    grindHint: 'mediumFine',
+  },
   chemex: {
     method: 'chemex',
     category: 'coffee',
@@ -118,6 +131,8 @@ export const METHOD_PROFILES: Record<Method, MethodProfile> = {
   },
 }
 
-/** เกณฑ์เวลาไหลของ Espresso ที่ถือว่าผิดปกติ (PLAN ข้อ 5.3) */
+/** เกณฑ์เวลาไหลของ Espresso สูตรมาตรฐานที่ถือว่าผิดปกติ (PLAN ข้อ 5.3) = ช่วงของวิธีชง ± ส่วนเผื่อ */
 export const ESPRESSO_FAST_SEC = 20
 export const ESPRESSO_SLOW_SEC = 35
+/** ส่วนเผื่อนอกช่วงเวลาของสูตร ก่อนจะถือว่าไหลเร็ว/ช้าผิดปกติ (วินาที) */
+export const ESPRESSO_TIME_MARGIN_SEC = 5

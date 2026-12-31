@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { MessageKey } from '../../i18n'
-import { listBeans, listBrews, useLive } from '../../db'
+import { listBeans, listBrews, listRecipes, useLive } from '../../db'
 import { filterBrews, RANGE_PRESETS, rangeStart, type RangePreset } from '../../domain/history'
 import { ratingSummary } from '../../domain/insights'
 import { METHODS, type Method } from '../../domain/types'
@@ -29,6 +29,7 @@ export default function InsightsPage() {
   const [method, setMethod] = useState<Method | ''>('')
   const brews = useLive(() => listBrews())
   const beanList = useLive(() => listBeans({ includeArchived: true }))
+  const library = useLive(() => listRecipes())
   if (!brews || !beanList) return null
 
   const beans = new Map(beanList.map((b) => [b.id, b]))
@@ -104,7 +105,7 @@ export default function InsightsPage() {
         </p>
       ) : (
         <>
-          <BestRecipes brews={scoped} beans={beans} />
+          <BestRecipes brews={scoped} beans={beans} library={library} />
           <RatingChart brews={scoped} beans={beans} />
           <ControlChart brews={scoped} beans={beans} />
         </>

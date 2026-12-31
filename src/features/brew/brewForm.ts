@@ -15,6 +15,8 @@ export interface BrewFormValues {
   beanId: string
   doseG: string
   waterG: string
+  /** เฉพาะสูตรเย็น (ว่าง = ไม่มีน้ำแข็ง) */
+  iceG: string
   grindSetting: string
   tempC: string
   grinderId: string
@@ -24,7 +26,7 @@ export interface BrewFormValues {
   tds: string
   /** รูปแบบของ `<input type="datetime-local">` เช่น "2026-11-09T08:30" (เวลาท้องถิ่น) */
   brewedAt: string
-  /** ไม่แสดงในฟอร์ม แต่ต้องเก็บไว้ไม่ให้สูตรที่ผูกอยู่หลุดตอนแก้ไข */
+  /** สูตรที่เลือก — ว่าง = ไม่ได้ผูกสูตร (บันทึกเก่า) ถือเป็นสูตรตั้งต้นของวิธี */
   recipeId: string
 }
 
@@ -61,6 +63,7 @@ export function draftToForm(draft: BrewDraft, beanId: string, at: Date): BrewFor
     beanId,
     doseG: numberToText(draft.doseG),
     waterG: numberToText(draft.waterG),
+    iceG: numberToText(draft.iceG),
     grindSetting: numberToText(draft.grindSetting),
     tempC: numberToText(draft.tempC),
     grinderId: draft.grinderId ?? '',
@@ -92,6 +95,7 @@ export function formToDialValues(v: BrewFormValues): DialValues {
   return {
     doseG: num(v.doseG),
     waterG: num(v.waterG),
+    iceG: num(v.iceG) || undefined,
     grindSetting: num(v.grindSetting),
     tempC: num(v.tempC),
     grinderId: v.grinderId || undefined,
@@ -115,6 +119,9 @@ export function validateBrewForm(v: BrewFormValues, { now = new Date() }: { now?
   const waterG = parseNumber(v.waterG)
   if (waterG === undefined) errors.waterG = 'brew.val.waterRequired'
   else if (!(waterG > 0)) errors.waterG = 'brew.val.waterPositive'
+
+  const iceG = parseNumber(v.iceG)
+  if (iceG !== undefined && !(iceG >= 0)) errors.iceG = 'brew.val.ice'
 
   const grindSetting = parseNumber(v.grindSetting)
   if (grindSetting !== undefined && !(grindSetting >= 0)) errors.grindSetting = 'brew.val.grind'
@@ -148,6 +155,7 @@ export function validateBrewForm(v: BrewFormValues, { now = new Date() }: { now?
       brewerId: v.brewerId || undefined,
       doseG: doseG!,
       waterG: waterG!,
+      iceG: iceG || undefined,
       yieldG,
       grindSetting,
       tempC,

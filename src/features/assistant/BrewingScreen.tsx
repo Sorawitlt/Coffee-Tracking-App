@@ -1,18 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '../../components/Button'
 import {
-  cuesBetween, secondsLeftInStep, secondsUntilNextStep, stepIndexAt, strongestCue, type PlanStep,
+  cuesBetween, pressureAt, secondsLeftInStep, secondsUntilNextStep, stepIndexAt, strongestCue, type PlanStep,
 } from '../../domain/brewPlan'
-import { formatRatio, ratio } from '../../domain/calc'
-import { METHOD_PROFILES } from '../../domain/methods'
+import { formatRatio, ratio, totalWaterG } from '../../domain/calc'
 import { elapsedMs, finishTimer, pauseTimer, resumeTimer, startTimer } from '../../domain/timer'
 import type { Bean } from '../../domain/types'
 import { useT } from '../../i18n/I18nProvider'
 import { formatDuration, formatGrams } from '../format'
 import { METHOD_LABEL } from '../labels'
+import { PressureChart } from '../recipe/PressureChart'
+import { brewRecipeName, stepPressure, timeRangeText } from '../recipe/recipeText'
 import { canVibrate, createCuePlayer } from './cues'
 import { loadPrefs, savePrefs, type AssistantPrefs } from './prefs'
-import type { AssistantSession } from './session'
+import { sessionTimeRange, type AssistantSession } from './session'
 import { stepDelta, stepHint, stepTarget, stepTitle } from './stepText'
 import { useWakeLock } from './useWakeLock'
 
@@ -57,7 +58,10 @@ export function BrewingScreen({ session, bean, onChange, onCancel, onEdit }: Pro
   const left = started ? secondsLeftInStep(plan, elapsedSec) : undefined
   const untilNext = started ? secondsUntilNextStep(plan, elapsedSec) : undefined
   const overTarget = started && elapsedSec >= plan.totalTimeSec
-  const [lo, hi] = METHOD_PROFILES[input.method].timeRangeSec
+  const recipeName = session.recipeName ?? brewRecipeName(input, t)
+  const pressureNow = started ? pressureAt(plan, elapsedSec) : undefined
+  /** เป้าของขั้น เช่น "3 บาร์ ช็อตถึง 36 g" — ใช้กับขั้นแรก/ขั้นถัดไป */
+  const stepLine = (s: PlanStep) => [stepTitle(s, t), stepPressure(s, t), stepTarget(s, t, input.method)].filter(Boolean).join(' ')
 
   // --- เสียง / สั่น ---
   const [player] = useState(createCuePlayer)
@@ -114,7 +118,7 @@ export function BrewingScreen({ session, bean, onChange, onCancel, onEdit }: Pro
     onChange({ ...session, timer: finishTimer(timer, Date.now()) })
   }
 
-  const r = ratio(input.doseG, input.waterG)
+  const r = ratio(input.doseG, totalWaterG(input))
   const big = elapsedSec >= 3600 ? 'text-5xl' : 'text-7xl'
 
   return (
@@ -129,8 +133,10 @@ export function BrewingScreen({ session, bean, onChange, onCancel, onEdit }: Pro
           {METHOD_LABEL[input.method]}
           <span className="font-normal text-stone-600 dark:text-stone-400"> · {bean ? bean.name : t('common.bean')}</span>
         </h2>
+        {recipeName && <p className="mt-0.5 text-base font-medium text-amber-800 dark:text-amber-300">{recipeName}</p>}
         <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">
           {t('assistant.summary', { dose: formatGrams(input.doseG), water: formatGrams(input.waterG), ratio: formatRatio(r) })}
+          {input.iceG !== undefined && t('assistant.iceShort', { g: formatGrams(input.iceG) })}
           {input.tempC !== undefined && ` · ${formatGrams(input.tempC)} °C`}
           {input.grindSetting !== undefined && t('assistant.grindShort', { value: formatGrams(input.grindSetting) })}
         </p>
@@ -145,7 +151,7 @@ export function BrewingScreen({ session, bean, onChange, onCancel, onEdit }: Pro
           {formatDuration(Math.floor(elapsedSec))}
         </p>
         <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
-          {t('assistant.target', { range: `${formatDuration(lo)}${hi !== lo ? `–${formatDuration(hi)}` : ''}` })}
+          {t('assistant.target', { range: timeRangeText(sessionTimeRange(session)) })}
         </p>
         <div
           role="progressbar"
@@ -167,7 +173,8 @@ export function BrewingScreen({ session, bean, onChange, onCancel, onEdit }: Pro
         {!started ? (
           <>
             <p className="text-sm font-medium text-stone-700 dark:text-stone-300">{t('assistant.ready')}</p>
-            {plan.steps[0] && <p className="mt-1 text-lg font-semibold">{t('assistant.firstStep', { step: [stepTitle(plan.steps[0], t), stepTarget(plan.steps[0], t)].filter(Boolean).join(' ') })}</p>}
+            {plan.steps[0] && <p className="mt-1 text-lg font-semibold">{t('assistant.firstStep', { step: stepLine(plan.steps[0]) })}</p>}
+            {input.iceG !== undefined && <p className="mt-1 text-sm font-medium">{t('assistant.readyIce', { g: formatGrams(input.iceG) })}</p>}
           </>
         ) : current ? (
           <>
@@ -176,9 +183,12 @@ export function BrewingScreen({ session, bean, onChange, onCancel, onEdit }: Pro
               {timer.status === 'paused' && t('assistant.pausedSuffix')}
             </p>
             <p className="mt-1 text-3xl font-bold">{stepTitle(current, t)}</p>
-            {stepTarget(current, t) && (
-              <p className="mt-1 text-4xl font-bold tabular-nums text-amber-900 dark:text-amber-300">
-                {stepTarget(current, t)}
+            {stepPressure(current, t) && (
+              <p className="mt-1 text-4xl font-bold tabular-nums text-amber-900 dark:text-amber-300">{stepPressure(current, t)}</p>
+            )}
+            {stepTarget(current, t, input.method) && (
+              <p className={`mt-1 ${stepPressure(current, t) ? 'text-2xl' : 'text-4xl'} font-bold tabular-nums text-amber-900 dark:text-amber-300`}>
+                {stepTarget(current, t, input.method)}
                 {stepDelta(current) && <span className="ml-2 text-xl font-semibold text-stone-600 dark:text-stone-400">({stepDelta(current)})</span>}
               </p>
             )}
@@ -203,8 +213,18 @@ export function BrewingScreen({ session, bean, onChange, onCancel, onEdit }: Pro
 
       {started && upcoming && (
         <p className="text-center text-sm text-stone-700 dark:text-stone-300">
-          {t('assistant.next', { time: formatDuration(upcoming.startSec), step: [stepTitle(upcoming, t), stepTarget(upcoming, t)].filter(Boolean).join(' ') })}
+          {t('assistant.next', { time: formatDuration(upcoming.startSec), step: stepLine(upcoming) })}
         </p>
+      )}
+
+      {plan.steps.some((s) => s.pressureBar !== undefined) && (
+        <div className="rounded-2xl border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-800">
+          <PressureChart plan={plan} elapsedSec={started ? elapsedSec : undefined} />
+          {/* แรงดัน ณ ตอนนี้ของช่วงที่กำลังเปลี่ยน — ให้คนกดคันโยกเทียบกับเกจได้ */}
+          {current?.pressureFromBar !== undefined && pressureNow !== undefined && !overTarget && (
+            <p className="text-center text-sm font-medium tabular-nums">{t('recipe.pressureNow', { bar: formatGrams(pressureNow) })}</p>
+          )}
+        </div>
       )}
 
       {/* ปุ่มหลัก — ใหญ่ กดมือเดียว */}
@@ -253,7 +273,7 @@ export function BrewingScreen({ session, bean, onChange, onCancel, onEdit }: Pro
               >
                 <span className="w-12 shrink-0 tabular-nums">{formatDuration(s.startSec)}</span>
                 <span className="flex-1">{stepTitle(s, t)}</span>
-                <span className="tabular-nums">{stepTarget(s, t) ?? ''}</span>
+                <span className="text-right tabular-nums">{[stepPressure(s, t), stepTarget(s, t, input.method)].filter(Boolean).join(' · ')}</span>
               </li>
             )
           })}

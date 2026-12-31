@@ -313,7 +313,7 @@ describe('Espresso', () => {
     await user.selectOptions(screen.getByLabelText('เครื่องบด'), grinder.id)
     await clickStartBrew(user)
 
-    expect(await screen.findByText(/ขั้นแรก: สกัดช็อต ช็อตถึง 36 g/)).toBeInTheDocument()
+    expect(await screen.findByText(/ขั้นแรก: สกัดช็อต 9 บาร์ ช็อตถึง 36 g/)).toBeInTheDocument()
     await clickStartTimer(user)
     advance(28)
     expect(player.play).toHaveBeenCalledWith('target', expect.anything())

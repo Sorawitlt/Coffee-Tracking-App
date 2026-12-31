@@ -24,6 +24,11 @@ export function ratio(doseG: number, waterG: number): number | undefined {
   return waterG / doseG
 }
 
+/** น้ำทั้งหมดในแก้ว (g) = น้ำที่เท + น้ำแข็ง — สูตรเย็นคิดอัตราส่วนจากค่านี้ (PLAN ข้อ 5.2) */
+export function totalWaterG(brew: { waterG: number; iceG?: number }): number {
+  return brew.waterG + (brew.iceG ?? 0)
+}
+
 /** แสดงเป็น "1:16" หรือ "1:15.5" */
 export function formatRatio(x: number | undefined): string {
   if (x === undefined || !Number.isFinite(x)) return '—'
@@ -49,15 +54,16 @@ export const GROUNDS_ABSORPTION = 2
  * น้ำหนักเครื่องดื่มโดยประมาณ (เมื่อไม่ได้ชั่งจริง)
  * - Espresso: `waterG` คือน้ำหนักช็อตอยู่แล้ว
  * - อื่น ๆ: `น้ำ − (กาแฟ × 2)`
+ * - สูตรเย็น: บวกน้ำแข็งในเหยือกด้วย (ถือว่าละลายหมด ตามสูตรที่ให้คน/แกว่งจนละลาย)
  */
-export function estimateBeverageG(method: Method, doseG: number, waterG: number): number {
+export function estimateBeverageG(method: Method, doseG: number, waterG: number, iceG = 0): number {
   if (METHOD_PROFILES[method].style === 'espresso') return waterG
-  return Math.max(0, waterG - doseG * GROUNDS_ABSORPTION)
+  return Math.max(0, waterG + iceG - doseG * GROUNDS_ABSORPTION)
 }
 
 /** น้ำหนักเครื่องดื่ม: ใช้ค่าที่ชั่งจริงก่อน ไม่มีจึงประมาณ */
-export function beverageG(brew: Pick<Brew, 'method' | 'doseG' | 'waterG' | 'yieldG'>): number {
-  return isPositive(brew.yieldG) ? brew.yieldG : estimateBeverageG(brew.method, brew.doseG, brew.waterG)
+export function beverageG(brew: Pick<Brew, 'method' | 'doseG' | 'waterG' | 'iceG' | 'yieldG'>): number {
+  return isPositive(brew.yieldG) ? brew.yieldG : estimateBeverageG(brew.method, brew.doseG, brew.waterG, brew.iceG)
 }
 
 /** Extraction Yield (%) = (น้ำหนักเครื่องดื่ม × TDS%) ÷ กาแฟ */
@@ -163,7 +169,7 @@ export interface BrewMetrics {
 
 /** รวมค่าที่คำนวณได้ทั้งหมดของการชง 1 ครั้ง — ใช้ใน UI, กราฟ และ Export */
 export function brewMetrics(
-  brew: Pick<Brew, 'method' | 'doseG' | 'waterG' | 'yieldG' | 'tds' | 'brewedAt'>,
+  brew: Pick<Brew, 'method' | 'doseG' | 'waterG' | 'iceG' | 'yieldG' | 'tds' | 'brewedAt'>,
   bean?: Pick<Bean, 'roastDate' | 'priceTotal' | 'weightG' | 'currency'>,
 ): BrewMetrics {
   const bev = beverageG(brew)
@@ -173,7 +179,7 @@ export function brewMetrics(
   const days = bean ? daysOffRoast(bean.roastDate, brew.brewedAt) : undefined
 
   return {
-    ratio: ratio(brew.doseG, brew.waterG),
+    ratio: ratio(brew.doseG, totalWaterG(brew)),
     beverageG: bev,
     beverageEstimated: !isPositive(brew.yieldG),
     ey,

@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react'
-import { getBrew, listBeans, listBrews, useLive } from '../../db'
+import { getBrew, listBeans, listBrews, listRecipes, useLive } from '../../db'
 import { Button } from '../../components/Button'
 import { filterBrews, isFilterActive, type BrewFilter } from '../../domain/history'
 import type { MessageKey, TFunction } from '../../i18n'
 import { useT } from '../../i18n/I18nProvider'
 import { FLAVOR_TAG_KEY, METHOD_LABEL } from '../labels'
-import type { Method } from '../../domain/types'
+import type { Brew, Method, Recipe } from '../../domain/types'
 import { isFlavorTag } from '../../domain/flavors'
+import { brewRecipeName } from '../recipe/recipeText'
 import { BrewFilters } from './BrewFilters'
 import { BrewCard } from './BrewCard'
 import { BrewForm } from './BrewForm'
@@ -15,9 +16,10 @@ import { BrewResult } from './BrewResult'
 const PAGE_SIZE = 50
 
 /** ให้ค้นหาด้วยป้ายตามภาษาที่ใช้อยู่ เช่น พิมพ์ "ซิตรัส" (หรือ "citrus") แล้วเจอแท็ก citrus */
-const searchLabels = (t: TFunction) => ({
+const searchLabels = (t: TFunction, recipes: readonly Recipe[] | undefined) => ({
   method: (m: Method) => METHOD_LABEL[m],
   flavorTag: (code: string) => (isFlavorTag(code) ? t(FLAVOR_TAG_KEY[code]) : code),
+  recipe: (brew: Brew) => brewRecipeName(brew, t, recipes),
 })
 
 type View =
@@ -98,8 +100,9 @@ function BrewList({ notice, onAdd, onOpen, onRepeat }: {
   const [filter, setFilter] = useState<BrewFilter>({})
   const brews = useLive(() => listBrews())
   const beanList = useLive(() => listBeans({ includeArchived: true }))
+  const recipes = useLive(() => listRecipes())
   const beans = beanList && new Map(beanList.map((b) => [b.id, b]))
-  const visible = brews && beans ? filterBrews(brews, filter, beans, searchLabels(t)) : undefined
+  const visible = brews && beans ? filterBrews(brews, filter, beans, searchLabels(t, recipes)) : undefined
   const changeFilter = (next: BrewFilter) => {
     setFilter(next)
     setLimit(PAGE_SIZE) // ผลลัพธ์เปลี่ยน → เริ่มนับหน้าใหม่
@@ -138,7 +141,7 @@ function BrewList({ notice, onAdd, onOpen, onRepeat }: {
           <ul className="space-y-3">
             {visible.slice(0, limit).map((b) => (
               <li key={b.id}>
-                <BrewCard brew={b} bean={beans.get(b.beanId)} onOpen={() => onOpen(b.id)} onRepeat={() => onRepeat(b.id)} />
+                <BrewCard brew={b} bean={beans.get(b.beanId)} recipes={recipes} onOpen={() => onOpen(b.id)} onRepeat={() => onRepeat(b.id)} />
               </li>
             ))}
           </ul>

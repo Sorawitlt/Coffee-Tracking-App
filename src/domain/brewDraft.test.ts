@@ -8,7 +8,7 @@ import {
   pickDefaultBeanId,
   pickDefaultMethod,
 } from './brewDraft'
-import { getDefaultRecipe } from './recipes'
+import { getBuiltInRecipe, getDefaultRecipe } from './recipes'
 import type { Bean, Brew } from './types'
 
 const T = '2026-11-01T00:00:00.000Z'
@@ -171,5 +171,46 @@ describe('findReferenceBrew', () => {
   it('ส่ง before → ก่อนหน้าการชงนั้น ไม่นับตัวมันเอง', () => {
     expect(findReferenceBrew(all, { beanId: 'b1', method: 'v60', before: b })?.id).toBe('a')
     expect(findReferenceBrew(all, { beanId: 'b1', method: 'v60', before: a })).toBeUndefined()
+  })
+})
+
+describe('buildDraft — เลือกสูตรเอง', () => {
+  const pulse = getBuiltInRecipe('v60-pulse')!
+
+  it('เคยชงสูตรนี้แล้ว → เติมจากครั้งล่าสุดของสูตรนี้ ไม่ใช่ของสูตรอื่นที่ใหม่กว่า', () => {
+    const brews = [
+      brew({ id: 'p', recipeId: 'v60-pulse', waterG: 255, grindSetting: 21, brewedAt: '2026-11-05T08:00:00.000Z' }),
+      brew({ id: 'd', recipeId: 'default-v60', grindSetting: 18, brewedAt: '2026-11-08T08:00:00.000Z' }),
+    ]
+    const r = buildDraft({ method: 'v60', beanId: 'b1', brews, recipe: pulse, onlyRecipe: true })
+    expect(r).toMatchObject({ source: 'sameBean', reference: { id: 'p' }, draft: { waterG: 255, grindSetting: 21, recipeId: 'v60-pulse' } })
+  })
+
+  it('ยังไม่เคยชง → ค่าจากสูตร คงเครื่องบดเดิม แต่ไม่เดาเบอร์บด และไม่มีตัวเทียบ', () => {
+    const brews = [brew({ id: 'd', grinderId: 'g1', brewerId: 'k1', grindSetting: 18 })]
+    const r = buildDraft({ method: 'v60', beanId: 'b1', brews, recipe: pulse, onlyRecipe: true })
+    expect(r.source).toBe('recipe')
+    expect(r.reference).toBeUndefined()
+    expect(r.draft).toEqual({
+      method: 'v60', doseG: 15, waterG: 250, iceG: undefined, tempC: 100, recipeId: 'v60-pulse', grinderId: 'g1', brewerId: 'k1',
+    })
+  })
+
+  it('บันทึกเก่าที่ไม่ได้ผูกสูตร = สูตรตั้งต้น', () => {
+    const r = buildDraft({ method: 'v60', beanId: 'b1', brews: [brew({ id: 'old' })], recipe: getDefaultRecipe('v60'), onlyRecipe: true })
+    expect(r.reference?.id).toBe('old')
+  })
+
+  it('findReferenceBrew เทียบเฉพาะสูตรเดียวกันเมื่อระบุสูตร', () => {
+    const brews = [brew({ id: 'a' }), brew({ id: 'b', recipeId: 'v60-pulse', brewedAt: '2026-11-09T08:00:00.000Z' })]
+    expect(findReferenceBrew(brews, { beanId: 'b1', method: 'v60', recipeId: 'default-v60' })?.id).toBe('a')
+    expect(findReferenceBrew(brews, { beanId: 'b1', method: 'v60' })?.id).toBe('b')
+  })
+
+  it('สูตรเย็น: เพิ่มกาแฟ น้ำ น้ำแข็งตามส่วน นับเป็นการปรับเดียว', () => {
+    const ref = { doseG: 16, waterG: 150, iceG: 100 }
+    expect(dialInChangeCount(ref, { doseG: 32, waterG: 300, iceG: 200 })).toBe(1)
+    expect(dialInChangeCount(ref, { doseG: 16, waterG: 160, iceG: 110 })).toBe(1)
+    expect(changedVariables(ref, { ...ref, iceG: 90 })).toEqual(['iceG'])
   })
 })
