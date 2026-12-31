@@ -1,30 +1,35 @@
 import { useState } from 'react'
-import { listBeans, listBrews, listGear, useLive } from '../../db'
+import { listBeans, listBrews, listDrinks, listGear, useLive } from '../../db'
 import { pickDefaultBeanId } from '../../domain/brewDraft'
+import type { DrinkId } from '../../domain/drinks'
 import { ownedMethods } from '../../domain/guide'
 import type { Method } from '../../domain/types'
 import type { BrewRequest } from '../brew/brewRequest'
+import { DrinkDetail } from '../drinks/DrinkDetail'
+import { MenuSection } from '../drinks/MenuSection'
 import { ChooserSection, DEFAULT_ANSWERS, type Answers } from './ChooserSection'
 import { GearSection } from './GearSection'
 import { MethodDetail, MethodList } from './MethodsSection'
 import { useGuideT } from './useGuideT'
 
-const SECTIONS = ['choose', 'methods', 'gear'] as const
+const SECTIONS = ['choose', 'menu', 'methods', 'gear'] as const
 type Section = (typeof SECTIONS)[number]
 
 /**
- * แท็บ "คู่มือ" (PLAN ขั้น 14): เลือกวิธีให้เหมาะกับถุง · อ่านแต่ละวิธี · เซตและซื้ออุปกรณ์
- * อ่านข้อมูลของผู้ใช้อย่างเดียว ไม่เขียนอะไรลงฐานข้อมูล
+ * แท็บ "คู่มือ" (PLAN ขั้น 14–15): เลือกวิธีให้เหมาะกับถุง · เมนูเย็น/นม/มัทฉะ/ชา · อ่านแต่ละวิธี · เซตและซื้ออุปกรณ์
+ * เขียนฐานข้อมูลที่เดียวคือ "บันทึกแก้วนี้" ในเมนู
  */
-export default function GuidePage({ beanId, onBrew }: { beanId?: string; onBrew: (request: BrewRequest) => void }) {
+export default function GuidePage({ beanId, startAt, onBrew }: { beanId?: string; startAt?: Section; onBrew: (request: BrewRequest) => void }) {
   const gt = useGuideT()
-  const [section, setSection] = useState<Section>('choose')
+  const [section, setSection] = useState<Section>(startAt ?? 'choose')
   const [method, setMethod] = useState<Method>()
+  const [drink, setDrink] = useState<{ id: DrinkId; beanId?: string }>()
   const [answers, setAnswers] = useState<Answers>(() => ({ ...DEFAULT_ANSWERS, beanId }))
   const beans = useLive(() => listBeans())
   const gear = useLive(() => listGear())
   const brews = useLive(() => listBrews())
-  if (!beans || !gear || !brews) return null
+  const drinks = useLive(() => listDrinks())
+  if (!beans || !gear || !brews || !drinks) return null
 
   const open = (m: Method) => {
     setSection('methods')
@@ -33,20 +38,27 @@ export default function GuidePage({ beanId, onBrew }: { beanId?: string; onBrew:
   const go = (next: Section) => {
     setSection(next)
     setMethod(undefined)
+    setDrink(undefined)
     window.scrollTo?.(0, 0)
+  }
+
+  const defaultBeanId = pickDefaultBeanId(beans, brews)
+  const openDrink = (id: DrinkId, forBean?: string) => {
+    setSection('menu')
+    setDrink({ id, beanId: forBean ?? answers.beanId ?? defaultBeanId })
   }
 
   return (
     <div className="space-y-4">
-      {!method && <h2 className="text-xl font-bold">{gt('title')}</h2>}
-      <div role="group" aria-label={gt('sections')} className="grid grid-cols-3 gap-1 rounded-xl bg-stone-200 p-1 dark:bg-stone-800">
+      {!method && !drink && <h2 className="text-xl font-bold">{gt('title')}</h2>}
+      <div role="group" aria-label={gt('sections')} className="grid grid-cols-4 gap-1 rounded-xl bg-stone-200 p-1 dark:bg-stone-800">
         {SECTIONS.map((id) => (
           <button
             key={id}
             type="button"
             aria-pressed={id === section}
             onClick={() => go(id)}
-            className="min-h-12 rounded-lg text-base font-semibold text-stone-700 aria-pressed:bg-white aria-pressed:text-amber-900 aria-pressed:shadow-sm dark:text-stone-300 dark:aria-pressed:bg-stone-600 dark:aria-pressed:text-white"
+            className="min-h-12 rounded-lg px-0.5 text-base font-semibold text-stone-700 aria-pressed:bg-white aria-pressed:text-amber-900 aria-pressed:shadow-sm dark:text-stone-300 dark:aria-pressed:bg-stone-600 dark:aria-pressed:text-white"
           >
             {gt(`seg.${id}`)}
           </button>
@@ -59,10 +71,17 @@ export default function GuidePage({ beanId, onBrew }: { beanId?: string; onBrew:
           beans={beans}
           brews={brews}
           gear={gear}
-          defaultBeanId={pickDefaultBeanId(beans, brews)}
+          defaultBeanId={defaultBeanId}
           onRead={open}
+          onDrink={openDrink}
           onBrew={onBrew}
         />
+      ) : section === 'menu' ? (
+        drink ? (
+          <DrinkDetail key={drink.id} id={drink.id} beanId={drink.beanId} beans={beans} brews={brews} gear={gear} logs={drinks} onBack={() => go('menu')} onBrew={onBrew} />
+        ) : (
+          <MenuSection onOpen={(id) => openDrink(id)} />
+        )
       ) : section === 'gear' ? (
         <GearSection gear={gear} brews={brews} />
       ) : method ? (

@@ -40,10 +40,10 @@ beforeEach(async () => {
 })
 
 describe('schema', () => {
-  it('เปิดฐานข้อมูลได้ และมีครบ 5 ตาราง', async () => {
+  it('เปิดฐานข้อมูลได้ และมีครบ 6 ตาราง', async () => {
     expect(db.isOpen()).toBe(true)
     expect(db.name).toBe('brew-log')
-    expect(db.tables.map((t) => t.name).sort()).toEqual(['beans', 'brews', 'gear', 'recipes', 'settings'])
+    expect(db.tables.map((t) => t.name).sort()).toEqual(['beans', 'brews', 'drinks', 'gear', 'recipes', 'settings'])
   })
 
   it('ค้นบันทึกการชงตามเมล็ด เรียงตามเวลาได้ (compound index)', async () => {

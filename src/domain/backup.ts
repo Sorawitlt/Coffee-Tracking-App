@@ -1,3 +1,4 @@
+import { ADVICE_PARTS, BASE_TASTES, DRINK_ADVICE_KINDS, DRINK_IDS, PART_IDS, TASTES_OF_DRINK, type DrinkLog, type DrinkSettings } from './drinks/types'
 import { BEAN_PROCESSES, GEAR_TYPES, ROAST_LEVELS } from './inventory'
 import {
   METHODS,
@@ -34,9 +35,13 @@ import {
  */
 
 export const BACKUP_APP = 'brew-log'
-export const BACKUP_FORMAT_VERSION = 1
+/**
+ * รุ่น 2 (ขั้น 16) = มีตาราง `drinks` · ไฟล์ที่ไม่มีแก้วที่บันทึกยังเขียนเป็นรุ่น 1 แอปรุ่นเก่าจึงอ่านได้ตามเดิม
+ * ส่วนไฟล์ที่มี แอปรุ่นเก่าจะปฏิเสธและบอกให้อัปเดต แทนที่จะนำเข้าแล้วทิ้งแก้วที่บันทึกไปเงียบ ๆ
+ */
+export const BACKUP_FORMAT_VERSION = 2
 
-export type BackupTable = 'beans' | 'gear' | 'recipes' | 'brews'
+export type BackupTable = 'beans' | 'gear' | 'recipes' | 'brews' | 'drinks'
 
 /** ค่าตั้งที่ย้ายตามไฟล์ได้ (ไม่รวม `id` และ `lastBackupAt`) */
 export type PortableSettings = Omit<Settings, 'id' | 'lastBackupAt'>
@@ -51,6 +56,8 @@ export interface BackupFile {
     /** เฉพาะสูตรของผู้ใช้ */
     recipes: Recipe[]
     brews: Brew[]
+    /** เพิ่มในขั้น 16 — ไฟล์เก่าไม่มี จึงไม่บังคับ */
+    drinks?: DrinkLog[]
     settings: PortableSettings
   }
 }
@@ -60,6 +67,7 @@ export interface BackupSource {
   gear: readonly Gear[]
   recipes: readonly Recipe[]
   brews: readonly Brew[]
+  drinks?: readonly DrinkLog[]
   settings: Settings
 }
 
@@ -68,26 +76,28 @@ export interface BackupCounts {
   gear: number
   recipes: number
   brews: number
+  drinks: number
 }
 
 export function buildBackup(source: BackupSource, exportedAt: ISODateTime): BackupFile {
   const { language, units, theme, defaultMethod } = source.settings
   return {
     app: BACKUP_APP,
-    formatVersion: BACKUP_FORMAT_VERSION,
+    formatVersion: source.drinks?.length ? BACKUP_FORMAT_VERSION : 1,
     exportedAt,
     data: {
       beans: [...source.beans],
       gear: [...source.gear],
       recipes: source.recipes.filter((r) => !r.isDefault),
       brews: [...source.brews],
+      drinks: [...(source.drinks ?? [])],
       settings: { language, units, theme, defaultMethod },
     },
   }
 }
 
-export function backupCounts(data: { beans: readonly unknown[]; gear: readonly unknown[]; recipes: readonly unknown[]; brews: readonly unknown[] }): BackupCounts {
-  return { beans: data.beans.length, gear: data.gear.length, recipes: data.recipes.length, brews: data.brews.length }
+export function backupCounts(data: { beans: readonly unknown[]; gear: readonly unknown[]; recipes: readonly unknown[]; brews: readonly unknown[]; drinks?: readonly unknown[] }): BackupCounts {
+  return { beans: data.beans.length, gear: data.gear.length, recipes: data.recipes.length, brews: data.brews.length, drinks: data.drinks?.length ?? 0 }
 }
 
 // ---------- ผลการอ่านไฟล์ ----------
@@ -111,6 +121,8 @@ export interface ParsedBackup {
   /** เฉพาะสูตรของผู้ใช้ (สูตรตั้งต้นในไฟล์ถูกข้าม) */
   recipes: Recipe[]
   brews: Brew[]
+  /** ไฟล์ก่อนขั้น 16 ไม่มีตารางนี้ = ไม่ระบุ */
+  drinks?: DrinkLog[]
   settings: Partial<PortableSettings>
 }
 
@@ -336,6 +348,56 @@ const BREW_SCHEMA: Schema<Brew> = {
   updatedAt: iso,
 }
 
+// ---------- เมนู (ขั้น 16) ----------
+
+const DRINK_SETTINGS_SCHEMA: Schema<DrinkSettings> = {
+  sizeMl: pos,
+  strength: SCALE5,
+  ice: int(-1, 1),
+  sweet: int(0, 3),
+  shots: int(1, 3),
+  shotDoseG: pos,
+  shotYieldG: pos,
+  chilled: bool,
+  style: oneOf(['big', 'small']),
+  iced: bool,
+  tempC: optional(num),
+  steepSec: optional(nonNeg),
+  iceG: optional(nonNeg),
+  liquidG: optional(nonNeg),
+}
+
+const matches = <T>(v: unknown, schema: Schema<T>) =>
+  isObj(v) && (Object.entries(schema) as [string, Check][]).every(([k, c]) => (v[k] == null ? c.optional === true : c.test(v[k])))
+const known = <T>(v: unknown, schema: Schema<T>) =>
+  Object.fromEntries(Object.keys(schema).flatMap((k) => ((v as Record<string, unknown>)[k] == null ? [] : [[k, (v as Record<string, unknown>)[k]]])))
+const drinkSettings: Check = { test: (v) => matches(v, DRINK_SETTINGS_SCHEMA), normalize: (v) => known(v, DRINK_SETTINGS_SCHEMA) }
+
+const DRINK_SCHEMA: Schema<DrinkLog> = {
+  id,
+  madeAt: iso,
+  drink: oneOf(DRINK_IDS),
+  beanId: optional(str),
+  settings: drinkSettings,
+  amounts: {
+    test: (v) => isObj(v) && Object.values(v).every((g) => isNum(g) && g >= 0),
+    normalize: (v) => Object.fromEntries(Object.entries(v as object).filter(([k]) => (PART_IDS as readonly string[]).includes(k))),
+  },
+  taste: optional(oneOf(TASTES_OF_DRINK)),
+  baseTaste: optional(oneOf(BASE_TASTES)),
+  // snapshot — รูปแบบผิดถูกทิ้งเงียบ ๆ เหมือน Brew.advice
+  advice: {
+    test: () => true,
+    optional: true,
+    normalize: (v) =>
+      isObj(v) && oneOf(ADVICE_PARTS).test(v.part) && oneOf(DRINK_ADVICE_KINDS).test(v.kind) ? { part: v.part, kind: v.kind } : undefined,
+  },
+  next: optional(drinkSettings),
+  notes: optional(str),
+  createdAt: iso,
+  updatedAt: iso,
+}
+
 const SETTINGS_SCHEMA: Schema<PortableSettings> = {
   language: oneOf(LANGUAGES),
   units: oneOf(UNITS),
@@ -417,13 +479,15 @@ export function parseBackup(text: string): BackupParseResult {
       (b): Brew => ({ ...b, flavorTags: b.flavorTags ?? [], isBest: b.isBest ?? false }),
     )
 
+    const drinks = data.drinks === undefined ? undefined : parseTable(data.drinks, DRINK_SCHEMA, 'drinks')
+
     const beanIds = new Set(beans.map((b) => b.id))
     const orphan = brews.find((b) => !beanIds.has(b.beanId))
     if (orphan) throw new BackupFailure({ code: 'missingBean', beanId: orphan.beanId })
 
     return {
       ok: true,
-      backup: { exportedAt: json.exportedAt as string, beans, gear, recipes, brews, settings: parseSettings(data.settings) },
+      backup: { exportedAt: json.exportedAt as string, beans, gear, recipes, brews, ...(drinks ? { drinks } : {}), settings: parseSettings(data.settings) },
     }
   } catch (err) {
     if (err instanceof BackupFailure) return { ok: false, error: err.error }

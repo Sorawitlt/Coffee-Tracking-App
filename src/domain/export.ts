@@ -1,5 +1,6 @@
 import { brewMetrics, roundTo } from './calc'
 import { toCsv, type CsvColumn } from './csv'
+import { PART_IDS, planDrink, getDrink, type DrinkLog } from './drinks'
 import { GEAR_TYPES, remainingDisplayG } from './inventory'
 import type { Bean, Brew, Gear } from './types'
 
@@ -129,6 +130,35 @@ export function gearToCsv(gear: readonly Gear[]): string {
     { header: 'grind_step', value: (g) => g.grindScale?.step },
     { header: 'notes', value: (g) => g.notes },
     { header: 'created_at', value: (g) => toLocalDateTime(g.createdAt) },
+  ]
+  return toCsv(sorted, columns)
+}
+
+/**
+ * แก้วที่ทำจาก "เมนู" เรียงจากเก่า → ใหม่ — ปริมาณเป็นค่าที่บันทึกไว้ตอนทำ (หน่วย g)
+ * ช็อต/ดริปที่ใช้อยู่ในไฟล์การชง (เชื่อมด้วย `bean_id`)
+ */
+export function drinksToCsv(drinks: readonly DrinkLog[], beans: readonly Bean[]): string {
+  const beanById = new Map(beans.map((b) => [b.id, b]))
+  const sorted = [...drinks].sort((a, b) => a.madeAt.localeCompare(b.madeAt))
+  const columns: CsvColumn<DrinkLog>[] = [
+    { header: 'drink_log_id', value: (d) => d.id },
+    { header: 'made_at', value: (d) => toLocalDateTime(d.madeAt) },
+    { header: 'drink', value: (d) => d.drink },
+    { header: 'bean_id', value: (d) => d.beanId },
+    { header: 'bean_name', value: (d) => (d.beanId ? beanById.get(d.beanId)?.name : undefined) },
+    { header: 'size_ml', value: (d) => d.settings.sizeMl },
+    { header: 'strength', value: (d) => d.settings.strength },
+    { header: 'ice_level', value: (d) => d.settings.ice },
+    { header: 'sweet_level', value: (d) => d.settings.sweet },
+    { header: 'shots', value: (d) => (getDrink(d.drink).base === 'espresso' ? d.settings.shots : undefined) },
+    ...PART_IDS.map((part): CsvColumn<DrinkLog> => ({ header: `${part.replace(/[A-Z]/g, (c) => `_${c.toLowerCase()}`)}_g`, value: (d) => d.amounts[part] })),
+    { header: 'added_sugar_g', value: (d) => planDrink(getDrink(d.drink), d.settings).sugarG },
+    { header: 'taste', value: (d) => d.taste },
+    { header: 'coffee_alone', value: (d) => d.baseTaste },
+    { header: 'fix_part', value: (d) => d.advice?.part },
+    { header: 'fix', value: (d) => d.advice?.kind },
+    { header: 'notes', value: (d) => d.notes },
   ]
   return toCsv(sorted, columns)
 }

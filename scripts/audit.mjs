@@ -29,6 +29,9 @@ const th = JSON.parse(readFileSync(`${root}src/i18n/th.json`, 'utf8'))
 const en = JSON.parse(readFileSync(`${root}src/i18n/en.json`, 'utf8'))
 const guideTh = JSON.parse(readFileSync(`${root}src/features/guide/text/th.json`, 'utf8'))
 const guideEn = JSON.parse(readFileSync(`${root}src/features/guide/text/en.json`, 'utf8'))
+const drinkTh = JSON.parse(readFileSync(`${root}src/features/drinks/text/th.json`, 'utf8'))
+const drinkEn = JSON.parse(readFileSync(`${root}src/features/drinks/text/en.json`, 'utf8'))
+const bothDrink = (key) => new RegExp(`^(${escape(drinkTh[key])}|${escape(drinkEn[key])})`)
 const bothGuide = (key) => new RegExp(`^(${escape(guideTh[key])}|${escape(guideEn[key])})$`)
 /** ชื่อปุ่มได้ทั้งสองภาษา (ไม่ผูกกับภาษาที่เปิดอยู่) */
 const both = (key) => new RegExp(`^(${escape(th[key])}|${escape(en[key])})`)
@@ -136,6 +139,9 @@ async function runAxe(browser) {
       const dark = await page.evaluate(() => document.documentElement.classList.contains('dark'))
       const label = `[${colorScheme}] ${name}`
       if (dark !== (colorScheme === 'dark')) fail(`${label}: ธีมไม่ตามการตั้งค่าเครื่อง (dark=${dark})`)
+      // เมนู: ข้อความในปุ่มตัวเลือกล้นขอบปุ่ม (หน้าไม่ล้น จึงไม่ถูกจับด้วยข้อบน)
+      const clipped = await page.evaluate(() => [...document.querySelectorAll('main article fieldset button')].filter((b) => b.scrollWidth > b.clientWidth).map((b) => b.textContent))
+      if (clipped.length) fail(`${label}: ข้อความล้นปุ่ม ${clipped.join(', ')}`)
       if (overflow > 0) fail(`${label}: ล้นแนวนอน ${overflow}px`)
       if (!violations.length) return pass(label)
       for (const v of violations) {
@@ -149,6 +155,8 @@ async function runAxe(browser) {
         fail(`${label}: ${v.id} (${v.impact}) ×${v.nodes.length} — ${v.help}${detail}`)
       }
     }
+    /** ภาพหน้าจอเต็มหน้าเก็บใน .audit/ ให้คนดูด้วยตา */
+    const shot = (name) => page.screenshot({ path: `${OUT_DIR}/${colorScheme}-${name}.png`, fullPage: true })
     const nav = (i) => page.locator('nav button').nth(i).click()
     const click = (name) => page.getByRole('button', { name }).first().click()
 
@@ -215,9 +223,23 @@ async function runAxe(browser) {
       await page.locator('main li button').filter({ hasText: name }).first().click()
       await page.getByRole('heading', { name, level: 2 }).waitFor()
     }
+    const openDrink = async (id) => {
+      await click(bothGuide('seg.menu'))
+      await page.locator('main li button').filter({ hasText: bothDrink(`d.${id}.name`) }).first().click()
+      await page.getByRole('heading', { name: bothDrink(`d.${id}.name`), level: 2 }).waitFor()
+    }
     await nav(4)
     await page.getByRole('heading', { name: bothGuide('title') }).waitFor()
     await scan('คู่มือ — เลือกให้')
+    await click(bothGuide('seg.menu'))
+    await scan('เมนู — รายการ')
+    for (const id of Object.keys(drinkTh).flatMap((k) => /^d\.(\w+)\.name$/.exec(k)?.[1] ?? [])) {
+      await openDrink(id)
+      await page.locator('main details summary').first().click()
+      await click(bothDrink('t.bitter'))
+      await scan(`เมนู — ${id} (ปรับเป็นกรัมเอง + ขม)`)
+      await shot(`menu-en-${id}`)
+    }
     await click(bothGuide('seg.methods'))
     await scan('คู่มือ — วิธีชง (รายการ + เทียบ + ภาพ 3 มิติ)')
     for (const name of ['Espresso', 'V60', 'Chemex', 'AeroPress', 'French Press', 'Moka Pot', 'Cold Brew']) {
@@ -228,7 +250,6 @@ async function runAxe(browser) {
     await scan('คู่มือ — อุปกรณ์')
 
     // --- เลือกสูตร/เทคนิค (ภาษาไทย) + ภาพหน้าจอเต็มหน้าเก็บใน .audit/ ให้คนดูด้วยตา ---
-    const shot = (name) => page.screenshot({ path: `${OUT_DIR}/${colorScheme}-${name}.png`, fullPage: true })
     const pickRecipe = async (method, recipeId) => {
       await page.getByLabel(both('common.method')).selectOption(method)
       await page.getByLabel(both('recipe.pick')).selectOption(recipeId)
@@ -242,6 +263,33 @@ async function runAxe(browser) {
     await page.getByRole('heading', { name: bothGuide('title') }).waitFor()
     await scan('คู่มือ — เลือกให้ (ไทย)')
     await shot('guide-choose')
+    await click(bothGuide('seg.menu'))
+    await scan('เมนู — รายการ (ไทย)')
+    await shot('menu-list')
+    await openDrink('icedAmericano')
+    await shot('menu-iced-americano')
+    await click(bothDrink('t.weak'))
+    await click(bothDrink('b.fine'))
+    await scan('เมนู — อเมริกาโนเย็น จืด (ไทย)')
+    await shot('menu-iced-americano-weak')
+    await openDrink('icedLatte')
+    await page.getByRole('group', { name: bothDrink('c.size') }).getByRole('button', { name: '480' }).click()
+    await scan('เมนู — ลาเต้เย็นแก้วใหญ่ มีคำเตือน (ไทย)')
+    await shot('menu-iced-latte')
+    await openDrink('esYen')
+    await scan('เมนู — เอสเย็น (ไทย)')
+    await shot('menu-es-yen')
+    await openDrink('icedMatchaLatte')
+    await click(bothDrink('t.bitter'))
+    await scan('เมนู — มัทฉะลาเต้เย็น ขม (ไทย)')
+    await shot('menu-iced-matcha-latte')
+    await openDrink('oolong')
+    await click(bothDrink('style.small'))
+    await scan('เมนู — อู่หลงกาเล็ก (ไทย)')
+    await shot('menu-oolong')
+    await click(bothDrink('serve.iced'))
+    await scan('เมนู — อู่หลงใส่น้ำแข็ง (ไทย)')
+    await shot('menu-oolong-iced')
     await openMethod('V60')
     await scan('คู่มือ — V60 (ไทย)')
     await shot('guide-v60')
@@ -365,10 +413,15 @@ function sampleBackup() {
     brew(5, { rating: 4, tds: 1.6, yieldG: 200 }),
     brew(8, { method: 'chemex', beanId: 'b3', doseG: 30, waterG: 480, rating: 4, tds: 1.1, yieldG: 420 }),
   ]
+  const drinkSettings = { sizeMl: 360, strength: 0, ice: 0, sweet: 0, shots: 1, shotDoseG: 18, shotYieldG: 36, chilled: true, style: 'big', iced: false }
+  const drinks = [
+    { id: 'd1', madeAt: iso(1), drink: 'icedLatte', beanId: 'b1', settings: drinkSettings, amounts: { coffee: 18, shot: 36, ice: 120, milk: 130 },
+      taste: 'weak', baseTaste: 'fine', advice: { part: 'milk', kind: 'lessMilk' }, next: { ...drinkSettings, strength: 1 }, ...stamp },
+  ]
   return {
     app: 'brew-log',
-    formatVersion: 1,
+    formatVersion: 2,
     exportedAt: iso(0),
-    data: { beans, gear, recipes: [], brews, settings: { language: 'en', units: 'metric', theme: 'system', defaultMethod: 'v60' } },
+    data: { beans, gear, recipes: [], brews, drinks, settings: { language: 'en', units: 'metric', theme: 'system', defaultMethod: 'v60' } },
   }
 }

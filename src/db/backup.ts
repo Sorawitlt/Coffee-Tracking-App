@@ -1,4 +1,5 @@
 import { backupCounts, buildBackup, type BackupCounts, type BackupFile, type ParsedBackup } from '../domain/backup'
+import type { DrinkLog } from '../domain/drinks'
 import { nowIso } from '../domain/id'
 import { BUILT_IN_RECIPES } from '../domain/recipes'
 import type { Bean, Brew, Gear, ISODateTime } from '../domain/types'
@@ -13,21 +14,23 @@ import { stripUndefined } from './util'
  */
 
 /** ข้อมูลทั้งหมดที่ใช้สร้างไฟล์ CSV */
-export async function readTables(): Promise<{ beans: Bean[]; gear: Gear[]; brews: Brew[] }> {
-  return db.transaction('r', [db.beans, db.gear, db.brews], async () => ({
+export async function readTables(): Promise<{ beans: Bean[]; gear: Gear[]; brews: Brew[]; drinks: DrinkLog[] }> {
+  return db.transaction('r', [db.beans, db.gear, db.brews, db.drinks], async () => ({
     beans: await db.beans.toArray(),
     gear: await db.gear.toArray(),
     brews: await db.brews.toArray(),
+    drinks: await db.drinks.toArray(),
   }))
 }
 
 /** สร้างไฟล์สำรอง (ยังไม่ถือว่า "สำรองแล้ว" จนกว่าจะเรียก `markBackedUp`) */
 export async function createBackup(exportedAt: ISODateTime = nowIso()): Promise<BackupFile> {
-  const source = await db.transaction('r', [db.beans, db.gear, db.recipes, db.brews, db.settings], async () => ({
+  const source = await db.transaction('r', [db.beans, db.gear, db.recipes, db.brews, db.drinks, db.settings], async () => ({
     beans: await db.beans.toArray(),
     gear: await db.gear.toArray(),
     recipes: await db.recipes.toArray(),
     brews: await db.brews.toArray(),
+    drinks: await db.drinks.toArray(),
     settings: await getSettings(),
   }))
   return buildBackup(source, exportedAt)
@@ -40,11 +43,12 @@ export async function markBackedUp(at: ISODateTime = nowIso()): Promise<void> {
 
 /** จำนวนข้อมูลของผู้ใช้ในเครื่องตอนนี้ (สูตรตั้งต้นไม่นับ) */
 export async function countData(): Promise<BackupCounts> {
-  return db.transaction('r', [db.beans, db.gear, db.recipes, db.brews], async () => ({
+  return db.transaction('r', [db.beans, db.gear, db.recipes, db.brews, db.drinks], async () => ({
     beans: await db.beans.count(),
     gear: await db.gear.count(),
     recipes: await db.recipes.filter((r) => !r.isDefault).count(),
     brews: await db.brews.count(),
+    drinks: await db.drinks.count(),
   }))
 }
 
@@ -55,14 +59,15 @@ export async function countData(): Promise<BackupCounts> {
  * - `lastBackupAt` ของเครื่องนี้คงเดิม (Restore ไม่ใช่การสำรอง)
  */
 export async function restoreBackup(backup: ParsedBackup): Promise<BackupCounts> {
-  await db.transaction('rw', [db.beans, db.gear, db.recipes, db.brews, db.settings], async () => {
+  await db.transaction('rw', [db.beans, db.gear, db.recipes, db.brews, db.drinks, db.settings], async () => {
     const { lastBackupAt } = await getSettings()
-    await Promise.all([db.beans.clear(), db.gear.clear(), db.recipes.clear(), db.brews.clear()])
+    await Promise.all([db.beans.clear(), db.gear.clear(), db.recipes.clear(), db.brews.clear(), db.drinks.clear()])
     await db.beans.bulkAdd(backup.beans)
     await db.gear.bulkAdd(backup.gear)
     // สูตรตั้งต้นใส่ทีหลังเสมอ — ถ้ารหัสสูตรของผู้ใช้ในไฟล์ชนกับสูตรตั้งต้น สูตรตั้งต้นของแอปชนะ
     await db.recipes.bulkPut([...backup.recipes, ...BUILT_IN_RECIPES])
     await db.brews.bulkAdd(backup.brews)
+    await db.drinks.bulkAdd(backup.drinks ?? [])
     await db.settings.put(stripUndefined({ ...DEFAULT_SETTINGS, ...backup.settings, lastBackupAt, id: 'app' as const }))
   })
   return backupCounts(backup)

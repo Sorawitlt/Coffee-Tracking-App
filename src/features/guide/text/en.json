@@ -2,6 +2,8 @@
   "title": "Brewing guide",
   "sections": "Guide sections",
   "seg.choose": "Choose",
+  "seg.menu": "Drinks",
+  "c.toMenu": "See the water, ice and milk for {name}",
   "seg.methods": "Methods",
   "seg.gear": "Gear",
   "back": "← All methods",

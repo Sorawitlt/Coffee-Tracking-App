@@ -9,7 +9,7 @@ import { isSnoozed, snoozeReminder } from './reminder'
 /** เวลาที่สร้างข้อมูลชิ้นแรก (เมล็ด/อุปกรณ์/บันทึกการชง) — จุดเริ่มนับเมื่อยังไม่เคยสำรอง */
 async function firstDataAt(): Promise<string | undefined> {
   let first: string | undefined
-  for (const table of [db.beans, db.gear, db.brews]) {
+  for (const table of [db.beans, db.gear, db.brews, db.drinks]) {
     await table.each((row) => {
       if (first === undefined || row.createdAt < first) first = row.createdAt
     })

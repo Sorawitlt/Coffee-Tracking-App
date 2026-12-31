@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { GUIDE_VERIFIED_AT, METHOD_GUIDES, SCALE_KEYS } from '../../domain/guide'
+import { Summary } from '../../components/Summary'
 import type { RecipeSource } from '../../domain/recipeSources'
 import type { Method } from '../../domain/types'
 import { useI18n } from '../../i18n/I18nProvider'
@@ -72,12 +73,12 @@ export function ScaleTable({ method }: { method: Method }) {
 export const formatDay = (date: string, locale: string) =>
   new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 
-export function Sources({ sources, title }: { sources: readonly RecipeSource[]; title: string }) {
+export function Sources({ sources, title, verifiedAt = GUIDE_VERIFIED_AT }: { sources: readonly RecipeSource[]; title: string; verifiedAt?: string }) {
   const { t, locale } = useI18n()
   const gt = useGuideT()
   return (
-    <details className="rounded-2xl border border-stone-200 bg-white px-4 dark:border-stone-700 dark:bg-stone-800">
-      <summary className="flex min-h-12 cursor-pointer items-center text-base font-semibold">{title}</summary>
+    <details className="group rounded-2xl border border-stone-200 bg-white px-4 dark:border-stone-700 dark:bg-stone-800">
+      <Summary>{title}</Summary>
       <ul className="space-y-2 pb-3 text-sm">
         {sources.map((src) => (
           <li key={src.url}>
@@ -85,7 +86,7 @@ export function Sources({ sources, title }: { sources: readonly RecipeSource[]; 
           </li>
         ))}
       </ul>
-      <p className="pb-4 text-xs text-stone-600 dark:text-stone-400">{gt('m.verified', { date: formatDay(GUIDE_VERIFIED_AT, locale) })}</p>
+      <p className="pb-4 text-xs text-stone-600 dark:text-stone-400">{gt('m.verified', { date: formatDay(verifiedAt, locale) })}</p>
     </details>
   )
 }
