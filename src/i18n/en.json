@@ -542,6 +542,7 @@
   "rate.now": "Rate this cup",
   "rate.skip": "Don’t rate this cup",
   "rate.skipShort": "Skip",
+  "rate.skipAria": "Skip rating this cup",
   "rate.skipped": "No more reminders for this cup",
   "rate.aria": "Cups waiting for a rating",
   "rate.prompt": "{name} isn’t rated yet",

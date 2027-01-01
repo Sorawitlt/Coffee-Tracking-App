@@ -43,7 +43,7 @@ export function RatePrompt({ onRate, onSeeAll }: Props) {
       {failed && <p role="alert" className="text-sm font-medium text-red-800 dark:text-red-200">{t('common.errorRetry')}</p>}
       <div className="flex gap-2">
         <Button variant="primary" className="flex-1" onClick={() => onRate({ kind: cup.kind, id: cup.id, rate: true })}>{t('rate.now')}</Button>
-        <Button aria-label={t('rate.skip')} onClick={() => { skipRating(cup).catch(() => setFailed(true)) }}>{t('rate.skipShort')}</Button>
+        <Button aria-label={t('rate.skipAria')} onClick={() => { skipRating(cup).catch(() => setFailed(true)) }}>{t('rate.skipShort')}</Button>
       </div>
       {cups.length > 1 && <Button variant="ghost" className="w-full text-sm" onClick={onSeeAll}>{t('rate.more', { n: cups.length - 1 })}</Button>}
     </section>

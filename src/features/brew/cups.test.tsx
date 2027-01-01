@@ -80,7 +80,7 @@ it('เตือนบนหน้าชง → ให้คะแนนแก�
   const prompt = await screen.findByRole('region', { name: 'แก้วที่ยังไม่ได้ให้คะแนน' })
   expect(within(prompt).getByText(/มัทฉะใส.*ยังไม่ได้ให้คะแนนเลย/)).toBeInTheDocument()
   expect(within(nav()).getByText(/ยังไม่ได้ให้คะแนน 2 แก้ว/)).toBeInTheDocument()
-  await userEvent.click(within(prompt).getByRole('button', { name: 'ไม่ให้คะแนนแก้วนี้' }))
+  await userEvent.click(within(prompt).getByRole('button', { name: 'ข้าม ไม่ให้คะแนนแก้วนี้' }))
   expect(await screen.findByText(/Espresso ยังไม่ได้ให้คะแนนเลย/)).toBeInTheDocument()
   await press('ให้คะแนนแก้วนี้')
   await press('5 ดาว')
