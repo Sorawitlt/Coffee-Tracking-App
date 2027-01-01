@@ -1,25 +1,30 @@
 import { SelectField, TextField } from '../../components/fields'
 import { Button } from '../../components/Button'
-import type { BrewFilter } from '../../domain/history'
-import { isFilterActive } from '../../domain/history'
+import { isCupFilterActive, type CupFilter } from '../../domain/drinks'
 import { METHODS, type Bean, type Method } from '../../domain/types'
 import { useT } from '../../i18n/I18nProvider'
 import { METHOD_LABEL } from '../labels'
 
 interface Props {
-  filter: BrewFilter
-  onChange: (next: BrewFilter) => void
+  filter: CupFilter
+  onChange: (next: CupFilter) => void
   beans: readonly Bean[]
   /** จำนวนที่แสดง / ทั้งหมด */
   shown: number
   total: number
+  /** มีแก้วจากเมนูแล้ว → ให้เลือกดูแยกได้ */
+  hasDrinks: boolean
+  /** จำนวนแก้วที่ยังไม่ได้ให้คะแนน */
+  unrated: number
 }
 
+const KINDS = [undefined, 'brew', 'drink'] as const
+
 /** ค้นหา + ตัวกรองของรายการบันทึก — ช่องค้นหาเห็นตลอด ตัวกรองอื่นพับไว้ (ลดความรก) */
-export function BrewFilters({ filter, onChange, beans, shown, total }: Props) {
+export function BrewFilters({ filter, onChange, beans, shown, total, hasDrinks, unrated }: Props) {
   const t = useT()
-  const active = isFilterActive(filter)
-  const set = (changes: Partial<BrewFilter>) => onChange({ ...filter, ...changes })
+  const active = isCupFilterActive(filter)
+  const set = (changes: Partial<CupFilter>) => onChange({ ...filter, ...changes })
   // ตัวกรองซ่อนอยู่ในส่วนที่พับ → บอกจำนวนที่ใช้อยู่ที่หัวข้อ
   const hiddenActive = [filter.method, filter.beanId, filter.minRating !== undefined, filter.bestOnly].filter(Boolean).length
 
@@ -33,6 +38,26 @@ export function BrewFilters({ filter, onChange, beans, shown, total }: Props) {
         autoComplete="off"
         onChange={(e) => set({ text: e.target.value })}
       />
+      {hasDrinks && (
+        <div role="group" aria-label={t('cup.kindAria')} className="grid grid-cols-3 gap-1 rounded-xl bg-stone-200 p-1 dark:bg-stone-800">
+          {KINDS.map((kind) => (
+            <button
+              key={kind ?? 'all'}
+              type="button"
+              aria-pressed={filter.kind === kind}
+              onClick={() => set({ kind })}
+              className="min-h-12 rounded-lg px-1 text-base font-semibold text-stone-700 aria-pressed:bg-white aria-pressed:text-amber-900 aria-pressed:shadow-sm dark:text-stone-300 dark:aria-pressed:bg-stone-600 dark:aria-pressed:text-white"
+            >
+              {t(`cup.kind.${kind ?? 'all'}`)}
+            </button>
+          ))}
+        </div>
+      )}
+      {(unrated > 0 || filter.unrated) && (
+        <Button className="w-full text-sm aria-pressed:border-amber-700 aria-pressed:bg-amber-100 aria-pressed:text-amber-900 dark:aria-pressed:border-amber-500 dark:aria-pressed:bg-amber-950 dark:aria-pressed:text-amber-200" aria-pressed={filter.unrated === true} onClick={() => set({ unrated: filter.unrated ? undefined : true })}>
+          ⭐ {t('cup.unratedOnly')} ({unrated})
+        </Button>
+      )}
       <details className="rounded-2xl border border-stone-200 px-3 dark:border-stone-700" open={hiddenActive > 0 ? true : undefined}>
         <summary className="flex min-h-12 cursor-pointer items-center text-base font-semibold">
           {t('filter.filters')}{hiddenActive > 0 ? ` (${hiddenActive})` : ''}

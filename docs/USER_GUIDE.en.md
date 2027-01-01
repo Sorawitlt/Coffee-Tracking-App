@@ -99,6 +99,8 @@ Below the method there is a **Recipe / technique** field. Picking one fills in c
 3. Taste it and pick the one thing that bothers you most. The app says whether to fix the coffee, water, ice or milk first.
 4. Save it. Your next cup of that drink with the same bag starts from the adjusted amounts.
 
+**Carry on from the shot you just pulled:** when the timer finishes, the app saves the shot and offers drinks to make with it. The coffee amount is already filled in, and you rate once, when you taste the finished cup.
+
 > Sip the coffee on its own before mixing and you will know whether the problem is the coffee or the mix. Bean weight is only deducted in the ☕ Brew tab.
 
 ---
@@ -108,7 +110,8 @@ Below the method there is a **Recipe / technique** field. Picking one fills in c
 - Tap **▶ Start timer** when you start pouring. The app shows the next step with a **target weight** (e.g. "to 150 g").
 - **Sound 🔔 / vibration 📳** alerts for each step (can be turned off), and the **screen stays on** while brewing.
 - You can close the app mid-brew — the timer keeps correct time when you come back.
-- When done, tap **✓ Finish** → **Save brew**.
+- When done, tap **✓ Finish**. The brew is saved straight away, and you choose to drink it as it is, make a drink with it, or rate it later.
+- A cup you haven't rated shows a reminder in the ☕ Brew and 📖 Log tabs. Tap it to rate that cup (it shows inside the app, not as a phone notification).
 
 ---
 
@@ -117,6 +120,9 @@ Below the method there is a **Recipe / technique** field. Picking one fills in c
 1. Give **1–5 stars** and pick taste **sour ↔ bitter** and body **thin ↔ strong** (~10 seconds).
 2. Save → the app shows **"Next time, try (change just one thing)"**, e.g. grind finer, use more coffee, hotter water.
 3. If it's great, tap **⭐ Save as the best recipe** for those beans.
+4. If the shot went into a drink, you rate the whole cup once. The advice says whether to fix the shot or the mix first.
+
+**Look back:** the 📖 Log tab lists plain coffee and drinks together. Open any cup to see it, edit it and read its advice.
 
 > 💡 **Change one thing at a time** — the form highlights values that differ from last time (▲).
 

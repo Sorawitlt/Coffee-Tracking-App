@@ -11,6 +11,9 @@ import { LanguageSwitch } from '../components/LanguageSwitch'
 import { ThemeSwitch } from '../components/ThemeSwitch'
 import { ThemeProvider } from '../theme/ThemeProvider'
 import type { BrewRequest } from '../features/brew/brewRequest'
+import type { CupRef } from '../features/brew/CupView'
+import { useUnrated } from '../features/brew/RatePrompt'
+import type { DrinkId } from '../domain/drinks'
 import type { MessageKey } from '../i18n'
 
 // กราฟ (Recharts) แยกเป็นก้อนโหลดตอนเปิดแท็บ "สรุป" ครั้งแรก — ไม่ถ่วงการเปิดแอปและหน้าชง
@@ -39,6 +42,11 @@ function AppShell() {
   const [guideBeanId, setGuideBeanId] = useState<string>()
   /** เปิดคู่มือที่ส่วน "เมนู" เลย */
   const [guideMenu, setGuideMenu] = useState(false)
+  /** เมนูที่กด "ทำอีกแก้ว" จากแท็บบันทึก */
+  const [guideDrink, setGuideDrink] = useState<DrinkId>()
+  /** แก้วที่ให้แท็บบันทึกเปิดทันที หรือให้กรองเฉพาะที่ยังไม่ได้ให้คะแนน */
+  const [logStart, setLogStart] = useState<{ cup?: CupRef; unrated?: boolean }>()
+  const unrated = useUnrated()?.length ?? 0
   const reminder = useBackupReminder()
   const drive = useDrive()
   useDriveWatch()
@@ -47,6 +55,13 @@ function AppShell() {
     setDataOpen(false)
     setGuideBeanId(undefined)
     setGuideMenu(false)
+    setGuideDrink(undefined)
+    setLogStart(undefined)
+  }
+  const openLog = (start: { cup?: CupRef; unrated?: boolean }) => {
+    goTab('log')
+    setLogStart(start)
+    window.scrollTo?.(0, 0)
   }
   const askGuide = (beanId?: string) => {
     goTab('guide')
@@ -56,6 +71,10 @@ function AppShell() {
     askGuide(beanId)
     setGuideMenu(true)
     window.scrollTo?.(0, 0)
+  }
+  const makeAgain = (drink: DrinkId, beanId?: string) => {
+    askMenu(beanId)
+    setGuideDrink(drink)
   }
   const brewFromGuide = (request: BrewRequest) => {
     setBrewRequest({ ...request })
@@ -98,20 +117,20 @@ function AppShell() {
           <BackupBanner reminder={reminder} onOpen={() => setDataOpen(true)} />
         ))}
         {/* ติดตั้งไว้ตลอด: ถ้ากำลังจับเวลาอยู่ เสียงเตือนและกันจอดับต้องทำงานต่อแม้สลับไปแท็บอื่น */}
-        <AssistantPage active={tab === 'brew' && !dataOpen} onGoToBeans={() => goTab('beans')} request={brewRequest} onAskGuide={askGuide} onAskMenu={askMenu} />
+        <AssistantPage active={tab === 'brew' && !dataOpen} onGoToBeans={() => goTab('beans')} request={brewRequest} onAskGuide={askGuide} onAskMenu={askMenu} onSeeUnrated={() => openLog({ unrated: true })} />
         {dataOpen ? (
           <DataPage onClose={() => setDataOpen(false)} />
         ) : tab === 'beans' ? (
           <BeansPage />
         ) : tab === 'log' ? (
-          <LogPage onGoToBeans={() => goTab('beans')} />
+          <LogPage onGoToBeans={() => goTab('beans')} start={logStart} onMakeAgain={makeAgain} />
         ) : tab === 'insights' ? (
           <Suspense fallback={null}>
             <InsightsPage />
           </Suspense>
         ) : tab === 'guide' ? (
           <Suspense fallback={null}>
-            <GuidePage beanId={guideBeanId} startAt={guideMenu ? 'menu' : undefined} onBrew={brewFromGuide} />
+            <GuidePage beanId={guideBeanId} startAt={guideMenu ? 'menu' : undefined} startDrink={guideDrink} onBrew={brewFromGuide} onOpenCup={(id) => openLog({ cup: { kind: 'drink', id } })} />
           </Suspense>
         ) : null}
       </main>
@@ -124,8 +143,12 @@ function AppShell() {
             aria-current={!dataOpen && item.id === tab ? 'page' : undefined}
             className={`flex min-h-14 flex-col items-center justify-center text-sm ${!dataOpen && item.id === tab ? 'font-semibold text-amber-800 dark:text-amber-400' : 'text-stone-500 dark:text-stone-400'}`}
           >
-            <span aria-hidden className="text-xl">{item.icon}</span>
+            <span aria-hidden className="relative text-xl">
+              {item.icon}
+              {item.id === 'log' && unrated > 0 && <span className="absolute -right-3 -top-1 min-w-5 rounded-full bg-amber-800 px-1 text-center text-xs font-bold leading-5 text-white dark:bg-amber-500 dark:text-stone-950">{unrated > 9 ? '9+' : unrated}</span>}
+            </span>
             {t(item.labelKey)}
+            {item.id === 'log' && unrated > 0 && <span className="sr-only"> {t('app.tab.logPending', { n: unrated })}</span>}
           </button>
         ))}
       </nav>

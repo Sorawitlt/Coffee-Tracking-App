@@ -1,4 +1,4 @@
-import type { ISODateTime, Timestamps } from '../types'
+import type { ISODateTime, Rating, Timestamps } from '../types'
 
 /**
  * โมเดลของ "เมนู" (PLAN ขั้น 16): กาแฟเย็น นม มัทฉะ และชาที่ชงกับกา
@@ -104,11 +104,17 @@ export interface DrinkLog extends Timestamps {
   drink: DrinkId
   /** ถุงที่ใช้ (เมนูกาแฟ) — แต่ละถุงจำค่าของตัวเอง */
   beanId?: string
+  /** ช็อต/ดริป/หัวเชื้อที่ใช้ในแก้วนี้ — มี = แก้วเดียวกัน ให้คะแนนรอบเดียวที่นี่ · บันทึกเก่าไม่มี */
+  brewId?: string
   settings: DrinkSettings
   /** ปริมาณที่แอปบอกตอนนั้น (snapshot) */
   amounts: Amounts
+  /** ดาวของทั้งแก้ว */
+  rating?: Rating
   taste?: DrinkTaste
   baseTaste?: BaseTaste
+  /** ยังค้างให้คะแนน → แอปเตือน */
+  needsRating?: boolean
   /** คำแนะนำหลัก (snapshot) */
   advice?: { part: AdvicePart; kind: DrinkAdviceKind }
   /** ค่าสำหรับแก้วถัดไปหลังปรับตามคำแนะนำ — ไม่มี = ใช้ค่าเดิม */

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { listBeans, listBrews, listDrinks, listGear, useLive } from '../../db'
+import { listBeans, listBrews, listDrinks, listGear, listRecipes, useLive } from '../../db'
 import { pickDefaultBeanId } from '../../domain/brewDraft'
 import type { DrinkId } from '../../domain/drinks'
 import { ownedMethods } from '../../domain/guide'
@@ -19,17 +19,28 @@ type Section = (typeof SECTIONS)[number]
  * แท็บ "คู่มือ" (PLAN ขั้น 14–15): เลือกวิธีให้เหมาะกับถุง · เมนูเย็น/นม/มัทฉะ/ชา · อ่านแต่ละวิธี · เซตและซื้ออุปกรณ์
  * เขียนฐานข้อมูลที่เดียวคือ "บันทึกแก้วนี้" ในเมนู
  */
-export default function GuidePage({ beanId, startAt, onBrew }: { beanId?: string; startAt?: Section; onBrew: (request: BrewRequest) => void }) {
+interface Props {
+  beanId?: string
+  startAt?: Section
+  /** เปิดเมนูนี้เลย ("ทำอีกแก้ว" จากแท็บบันทึก) */
+  startDrink?: DrinkId
+  onBrew: (request: BrewRequest) => void
+  /** เปิดแก้วที่บันทึกไว้ในแท็บบันทึก */
+  onOpenCup?: (drinkLogId: string) => void
+}
+
+export default function GuidePage({ beanId, startAt, startDrink, onBrew, onOpenCup }: Props) {
   const gt = useGuideT()
   const [section, setSection] = useState<Section>(startAt ?? 'choose')
   const [method, setMethod] = useState<Method>()
-  const [drink, setDrink] = useState<{ id: DrinkId; beanId?: string }>()
+  const [drink, setDrink] = useState<{ id: DrinkId; beanId?: string } | undefined>(startDrink && { id: startDrink, beanId })
   const [answers, setAnswers] = useState<Answers>(() => ({ ...DEFAULT_ANSWERS, beanId }))
   const beans = useLive(() => listBeans())
   const gear = useLive(() => listGear())
   const brews = useLive(() => listBrews())
   const drinks = useLive(() => listDrinks())
-  if (!beans || !gear || !brews || !drinks) return null
+  const recipes = useLive(() => listRecipes())
+  if (!beans || !gear || !brews || !drinks || !recipes) return null
 
   const open = (m: Method) => {
     setSection('methods')
@@ -78,7 +89,7 @@ export default function GuidePage({ beanId, startAt, onBrew }: { beanId?: string
         />
       ) : section === 'menu' ? (
         drink ? (
-          <DrinkDetail key={drink.id} id={drink.id} beanId={drink.beanId} beans={beans} brews={brews} gear={gear} logs={drinks} onBack={() => go('menu')} onBrew={onBrew} />
+          <DrinkDetail key={drink.id} id={drink.id} beanId={drink.beanId} beans={beans} brews={brews} gear={gear} recipes={recipes} logs={drinks} onBack={() => go('menu')} onBrew={onBrew} onOpenCup={onOpenCup} />
         ) : (
           <MenuSection onOpen={(id) => openDrink(id)} />
         )

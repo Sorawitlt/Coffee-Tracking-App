@@ -28,6 +28,9 @@ export interface SearchLabels {
 
 const normalize = (s: string) => s.toLocaleLowerCase('th-TH').trim()
 
+/** คำค้นที่แยกแล้ว (ตัวพิมพ์เล็ก) */
+export const searchTerms = (text: string | undefined): string[] => normalize(text ?? '').split(/\s+/).filter(Boolean)
+
 /** ข้อความรวมที่ใช้ค้นหาของการชง 1 ครั้ง (ตัวพิมพ์เล็ก) */
 export function brewSearchText(brew: Brew, bean?: Bean, labels: SearchLabels = {}): string {
   const parts = [
@@ -46,7 +49,7 @@ export function filterBrews(
   beans: ReadonlyMap<string, Bean>,
   labels: SearchLabels = {},
 ): Brew[] {
-  const terms = normalize(filter.text ?? '').split(/\s+/).filter(Boolean)
+  const terms = searchTerms(filter.text)
   return brews.filter((b) => {
     if (filter.method && b.method !== filter.method) return false
     if (filter.beanId && b.beanId !== filter.beanId) return false

@@ -4,7 +4,7 @@ import { Button } from '../../components/Button'
 import type { MessageKey } from '../../i18n'
 import { useI18n } from '../../i18n/I18nProvider'
 import { METHOD_LABEL } from '../labels'
-import { describeAdvice } from './adviceText'
+import { AdviceCard } from './AdviceCard'
 
 interface Props {
   brewId: string
@@ -37,8 +37,6 @@ export function BrewResult({ brewId, messageKey = 'brew.msg.saved', onDone }: Pr
     )
   }
 
-  const view = describeAdvice(brew.advice, brew.method, t)
-
   async function toggleBest() {
     if (!brew) return
     setError(undefined)
@@ -59,40 +57,7 @@ export function BrewResult({ brewId, messageKey = 'brew.msg.saved', onDone }: Pr
         {brew.rating !== undefined && <span aria-label={t('common.stars', { n: brew.rating })}> · {'★'.repeat(brew.rating)}</span>}
       </p>
 
-      <div
-        className={`rounded-2xl border p-4 ${
-          view.positive
-            ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/40'
-            : 'border-amber-300 bg-amber-50 dark:border-amber-700 dark:bg-amber-950/40'
-        }`}
-      >
-        <p className="text-sm text-stone-600 dark:text-stone-400">
-          {METHOD_LABEL[brew.method]} · {bean ? bean.name : t('common.bean')}
-        </p>
-        <p className="mt-1 font-medium">{view.diagnosis}</p>
-        {view.action ? (
-          <>
-            <p className="mt-3 text-sm font-medium text-stone-600 dark:text-stone-400">{t('advice.nextTry')}</p>
-            <p className="text-xl font-bold">{view.action}</p>
-          </>
-        ) : (
-          view.fallback && <p className="mt-3 text-base font-semibold">{view.fallback}</p>
-        )}
-        {view.alternatives.length > 0 && (
-          <div className="mt-3">
-            <p className="text-sm font-medium text-stone-600 dark:text-stone-400">{t('advice.alternatives')}</p>
-            <ul className="list-disc pl-5">
-              {view.alternatives.map((a) => <li key={a}>{a}</li>)}
-            </ul>
-          </div>
-        )}
-      </div>
-
-      {view.notes.map((n) => (
-        <p key={n} className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-          💡 {n}
-        </p>
-      ))}
+      <AdviceCard advice={brew.advice} method={brew.method} heading={`${METHOD_LABEL[brew.method]} · ${bean ? bean.name : t('common.bean')}`} />
 
       {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm font-medium text-red-800 dark:bg-red-950 dark:text-red-200">{t(error)}</p>}
 

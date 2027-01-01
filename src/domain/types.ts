@@ -191,6 +191,8 @@ export interface Brew extends Timestamps {
   isBest: boolean
   /** คำแนะนำที่แสดงหลังบันทึก (snapshot ณ ตอนนั้น) */
   advice?: Advice
+  /** ยังค้างให้คะแนน → แอปเตือน · บันทึกที่ทำก่อนมีการเตือนไม่มีค่านี้ จึงไม่ถูกเตือนย้อนหลัง */
+  needsRating?: boolean
 }
 
 export type Units = 'metric' | 'imperial'

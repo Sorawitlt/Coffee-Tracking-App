@@ -1,27 +1,26 @@
-import { useState } from 'react'
 import { Button } from '../../components/Button'
-import { deleteDrink } from '../../db'
-import type { DrinkLog, DrinkSettings, DrinkSpec, PartId } from '../../domain/drinks'
+import { StarRow } from '../../components/Stars'
+import type { DrinkLog, DrinkSettings, DrinkSpec } from '../../domain/drinks'
 import type { Bean } from '../../domain/types'
 import { useI18n } from '../../i18n/I18nProvider'
 import { formatDateTime, formatGrams } from '../format'
 import { Card } from '../guide/parts'
-import { partName, tasteLabel } from './drinkText'
+import { SUMMARY_PARTS, partName, tasteLabel } from './drinkText'
 import { useDrinkT } from './useDrinkT'
 
 const SHOWN = 5
-const SUMMARY_PARTS: readonly PartId[] = ['shot', 'concentrate', 'coffee', 'matcha', 'leaf', 'hotWater', 'water', 'milk', 'ice']
 
 /** แก้วที่ผ่านมาของเมนูนี้ (ทุกถุง) ล่าสุดก่อน */
-export function DrinkHistory({ spec, logs, beans, onUse }: {
+export function DrinkHistory({ spec, logs, beans, onUse, onOpen }: {
   spec: DrinkSpec
   logs: readonly DrinkLog[]
   beans: readonly Bean[]
   onUse: (settings: DrinkSettings) => void
+  /** เปิดแก้วนี้ในแท็บบันทึก */
+  onOpen?: (id: string) => void
 }) {
   const { locale } = useI18n()
   const dt = useDrinkT()
-  const [confirm, setConfirm] = useState<string>()
   if (!logs.length) return null
   return (
     <Card title={dt('h.title')}>
@@ -35,6 +34,7 @@ export function DrinkHistory({ spec, logs, beans, onUse }: {
               <p className="text-sm tabular-nums">
                 {SUMMARY_PARTS.filter((p) => log.amounts[p] && !(p === 'coffee' && log.amounts.shot)).map((p) => `${partName(p, log.settings, dt)} ${formatGrams(log.amounts[p]!)}\u00a0g`).join(' · ')}
               </p>
+              {log.rating && <p><StarRow rating={log.rating} /></p>}
               {log.taste && (
                 <p className="font-medium">
                   {tasteLabel(log.taste, spec, dt)}
@@ -42,18 +42,10 @@ export function DrinkHistory({ spec, logs, beans, onUse }: {
                 </p>
               )}
               {log.notes && <p className="break-words text-sm">{log.notes}</p>}
-              {confirm === log.id ? (
-                <div role="alertdialog" aria-label={dt('h.confirm')} className="flex flex-wrap items-center gap-2">
-                  <span className="text-sm font-medium">{dt('h.confirm')}</span>
-                  <Button variant="danger" onClick={() => void deleteDrink(log.id)}>{dt('h.yes')}</Button>
-                  <Button onClick={() => setConfirm(undefined)}>{dt('h.no')}</Button>
-                </div>
-              ) : (
-                <div className="flex gap-2">
-                  <Button className="px-3 text-sm" aria-label={dt('h.useAria', { when })} onClick={() => onUse(log.settings)}>{dt('h.use')}</Button>
-                  <Button variant="ghost" className="px-3 text-sm" aria-label={dt('h.deleteAria', { when })} onClick={() => setConfirm(log.id)}>{dt('h.delete')}</Button>
-                </div>
-              )}
+              <div className="flex gap-2">
+                <Button className="px-3 text-sm" aria-label={dt('h.useAria', { when })} onClick={() => onUse(log.settings)}>{dt('h.use')}</Button>
+                {onOpen && <Button variant="ghost" className="px-3 text-sm" aria-label={dt('h.openAria', { when })} onClick={() => onOpen(log.id)}>{dt('h.open')}</Button>}
+              </div>
             </li>
           )
         })}

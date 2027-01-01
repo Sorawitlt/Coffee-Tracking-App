@@ -62,7 +62,7 @@ export default function DataPage({ onClose }: { onClose: () => void }) {
   const exportCsv = (kind: Exclude<ExportKind, 'backup'>) =>
     run(async () => {
       const { beans, gear, brews, drinks } = await readTables()
-      const csv = kind === 'drinks' ? drinksToCsv(drinks, beans) : kind === 'brews' ? brewsToCsv(brews, beans, gear) : kind === 'beans' ? beansToCsv(beans) : gearToCsv(gear)
+      const csv = kind === 'drinks' ? drinksToCsv(drinks, beans) : kind === 'brews' ? brewsToCsv(brews, beans, gear, drinks) : kind === 'beans' ? beansToCsv(beans) : gearToCsv(gear)
       const name = exportFileName(kind)
       downloadTextFile(name, csv, MIME_CSV)
       const rows = kind === 'drinks' ? drinks.length : kind === 'brews' ? brews.length : kind === 'beans' ? beans.length : gear.length

@@ -5,6 +5,7 @@ import { useI18n } from '../../i18n/I18nProvider'
 import { formatDateTime, formatDuration, formatGrams, formatMoney } from '../format'
 import { METHOD_LABEL } from '../labels'
 import { brewRecipeName } from '../recipe/recipeText'
+import { describeAdvice } from './adviceText'
 
 interface Props {
   brew: Brew
@@ -14,13 +15,16 @@ interface Props {
   recipes?: readonly Recipe[]
   onOpen: () => void
   onRepeat: () => void
+  /** ยังไม่ได้ให้คะแนน → ปุ่มหลักของการ์ดคือให้คะแนน */
+  onRate: () => void
 }
 
-export function BrewCard({ brew, bean, recipes, onOpen, onRepeat }: Props) {
+export function BrewCard({ brew, bean, recipes, onOpen, onRepeat, onRate }: Props) {
   const { t, locale } = useI18n()
   const beanName = bean?.name ?? t('common.deletedBean')
   const m = brewMetrics(brew, bean)
   const recipeName = brewRecipeName(brew, t, recipes)
+  const advice = brew.advice && describeAdvice(brew.advice, brew.method, t).action
   const details = [
     brew.grindSetting !== undefined && t('brew.card.grind', { value: formatGrams(brew.grindSetting) }),
     brew.tempC !== undefined && `${formatGrams(brew.tempC)} °C`,
@@ -63,8 +67,10 @@ export function BrewCard({ brew, bean, recipes, onOpen, onRepeat }: Props) {
         {details.length > 0 && (
           <p className="mt-1 text-sm text-stone-600 dark:text-stone-400">{details.join(' · ')}</p>
         )}
+        {advice && <p className="mt-1 text-sm font-medium text-amber-900 dark:text-amber-300">{t('advice.cardLine', { what: advice })}</p>}
       </button>
       <div className="border-t border-stone-100 p-2 dark:border-stone-700">
+        {brew.needsRating && <Button variant="primary" className="mb-2 w-full" onClick={onRate}>{t('rate.now')}</Button>}
         <Button
           variant="ghost"
           className="w-full"

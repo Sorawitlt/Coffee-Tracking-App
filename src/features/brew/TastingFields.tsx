@@ -1,7 +1,7 @@
 import { ChoiceGroup } from '../../components/ChoiceGroup'
+import { StarPicker } from '../../components/Stars'
 import { TextAreaField } from '../../components/fields'
 import { FLAVOR_GROUPS, toggleFlavorTag, type FlavorTag } from '../../domain/flavors'
-import type { Rating } from '../../domain/types'
 import type { MessageKey } from '../../i18n'
 import { useT } from '../../i18n/I18nProvider'
 import { BALANCE_OPTIONS, BODY_OPTIONS, FLAVOR_GROUP_KEY, FLAVOR_TAG_KEY, SWEETNESS_OPTIONS } from '../labels'
@@ -11,8 +11,6 @@ interface Props {
   value: TastingValues
   onChange: (next: TastingValues) => void
 }
-
-const STARS: Rating[] = [1, 2, 3, 4, 5]
 
 /** ส่วน "ชิม & ให้คะแนน" ของฟอร์มบันทึกการชง — ทุกช่องไม่บังคับ; ดาว + 2 แตะก็พอให้ได้คำแนะนำ */
 export function TastingFields({ value, onChange }: Props) {
@@ -25,27 +23,7 @@ export function TastingFields({ value, onChange }: Props) {
     <fieldset className="space-y-4 rounded-2xl border border-stone-200 p-3 dark:border-stone-700">
       <legend className="px-1 text-base font-semibold">{t('tasting.title')}</legend>
 
-      <div role="group" aria-label={t('tasting.rating')}>
-        <p className="mb-1 text-sm font-medium text-stone-700 dark:text-stone-300">{t('tasting.rating')}</p>
-        <div className="flex gap-1">
-          {STARS.map((n) => (
-            <button
-              key={n}
-              type="button"
-              aria-label={t('common.stars', { n })}
-              aria-pressed={value.rating === n}
-              onClick={() => set('rating', value.rating === n ? undefined : n)}
-              className={`min-h-12 flex-1 rounded-xl border text-2xl leading-none ${
-                value.rating !== undefined && n <= value.rating
-                  ? 'border-amber-600 bg-amber-100 text-amber-700 dark:border-amber-500 dark:bg-amber-950 dark:text-amber-300'
-                  : 'border-stone-300 bg-white text-stone-500 hover:bg-stone-100 dark:border-stone-600 dark:bg-stone-800 dark:text-stone-400 dark:hover:bg-stone-700'
-              }`}
-            >
-              <span aria-hidden>{value.rating !== undefined && n <= value.rating ? '★' : '☆'}</span>
-            </button>
-          ))}
-        </div>
-      </div>
+      <StarPicker label={t('tasting.rating')} value={value.rating} onChange={(rating) => set('rating', rating)} />
 
       <ChoiceGroup label={t('tasting.balance')} options={choices(BALANCE_OPTIONS)} value={value.balance}
         onChange={(v) => set('balance', v)} />

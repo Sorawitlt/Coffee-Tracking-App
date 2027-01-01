@@ -51,7 +51,7 @@ export function NumberStepper({
         {label}
         {required && <span aria-hidden className="text-red-600"> *</span>}
       </label>
-      <div className="flex items-center gap-1.5">
+      <div className="flex items-center gap-1">
         <button type="button" className={btn} aria-label={t('stepper.decrease', { label })} onClick={() => bump(-1)}>−</button>
         <input
           id={id}
@@ -64,7 +64,7 @@ export function NumberStepper({
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
           data-changed={changedFrom !== undefined ? 'true' : undefined}
-          className={`block min-h-12 min-w-0 flex-1 rounded-xl border bg-white px-1 text-center text-lg font-semibold tabular-nums text-stone-900 focus:outline-2 focus:outline-amber-600 aria-[invalid=true]:border-red-600 dark:bg-stone-800 dark:text-stone-100 ${
+          className={`block min-h-12 min-w-0 flex-1 rounded-xl border bg-white text-center text-lg font-semibold tabular-nums text-stone-900 focus:outline-2 focus:outline-amber-600 aria-[invalid=true]:border-red-600 dark:bg-stone-800 dark:text-stone-100 ${
             changedFrom !== undefined
               ? 'border-amber-500 bg-amber-50 dark:border-amber-500 dark:bg-amber-950/40'
               : 'border-stone-300 dark:border-stone-600'

@@ -38,8 +38,12 @@ export const BACKUP_APP = 'brew-log'
 /**
  * รุ่น 2 (ขั้น 16) = มีตาราง `drinks` · ไฟล์ที่ไม่มีแก้วที่บันทึกยังเขียนเป็นรุ่น 1 แอปรุ่นเก่าจึงอ่านได้ตามเดิม
  * ส่วนไฟล์ที่มี แอปรุ่นเก่าจะปฏิเสธและบอกให้อัปเดต แทนที่จะนำเข้าแล้วทิ้งแก้วที่บันทึกไปเงียบ ๆ
+ * รุ่น 3 (ขั้น 17) = มีแก้วที่ผูกกับช็อตหรือให้ดาวไว้ — หลักเดียวกัน: เขียนเป็นรุ่น 3 เฉพาะไฟล์ที่มีข้อมูลนี้จริง
  */
-export const BACKUP_FORMAT_VERSION = 2
+export const BACKUP_FORMAT_VERSION = 3
+
+const formatVersionOf = (drinks: readonly DrinkLog[] = []): number =>
+  drinks.some((d) => d.brewId !== undefined || d.rating !== undefined) ? BACKUP_FORMAT_VERSION : drinks.length ? 2 : 1
 
 export type BackupTable = 'beans' | 'gear' | 'recipes' | 'brews' | 'drinks'
 
@@ -83,7 +87,7 @@ export function buildBackup(source: BackupSource, exportedAt: ISODateTime): Back
   const { language, units, theme, defaultMethod } = source.settings
   return {
     app: BACKUP_APP,
-    formatVersion: source.drinks?.length ? BACKUP_FORMAT_VERSION : 1,
+    formatVersion: formatVersionOf(source.drinks),
     exportedAt,
     data: {
       beans: [...source.beans],
@@ -343,6 +347,7 @@ const BREW_SCHEMA: Schema<Brew> = {
   flavorTags: optional(strArray),
   notes: optional(str),
   isBest: optional(bool),
+  needsRating: optional(bool),
   advice,
   createdAt: iso,
   updatedAt: iso,
@@ -373,16 +378,22 @@ const known = <T>(v: unknown, schema: Schema<T>) =>
   Object.fromEntries(Object.keys(schema).flatMap((k) => ((v as Record<string, unknown>)[k] == null ? [] : [[k, (v as Record<string, unknown>)[k]]])))
 const drinkSettings: Check = { test: (v) => matches(v, DRINK_SETTINGS_SCHEMA), normalize: (v) => known(v, DRINK_SETTINGS_SCHEMA) }
 
+/** ใช้ตรวจเซสชันของผู้ช่วยชงที่จำเมนูไว้ */
+export const isDrinkSettings = (v: unknown): v is DrinkSettings => drinkSettings.test(v)
+
 const DRINK_SCHEMA: Schema<DrinkLog> = {
   id,
   madeAt: iso,
   drink: oneOf(DRINK_IDS),
   beanId: optional(str),
+  brewId: optional(str),
   settings: drinkSettings,
   amounts: {
     test: (v) => isObj(v) && Object.values(v).every((g) => isNum(g) && g >= 0),
     normalize: (v) => Object.fromEntries(Object.entries(v as object).filter(([k]) => (PART_IDS as readonly string[]).includes(k))),
   },
+  rating: optional(int(1, 5)),
+  needsRating: optional(bool),
   taste: optional(oneOf(TASTES_OF_DRINK)),
   baseTaste: optional(oneOf(BASE_TASTES)),
   // snapshot — รูปแบบผิดถูกทิ้งเงียบ ๆ เหมือน Brew.advice

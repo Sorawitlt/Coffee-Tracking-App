@@ -125,9 +125,9 @@ describe('gearToCsv', () => {
   })
 
   it('ไฟล์การชงมีรหัสอุปกรณ์ สูตร และน้ำแข็งต่อท้าย (คอลัมน์เดิมไม่เลื่อน)', () => {
-    const csv = brewsToCsv([brew({ grinderId: 'g-1', brewerId: 'g-3', recipeId: 'v60-iced', iceG: 100 })], [bean], [grinder])
+    const csv = brewsToCsv([brew({ grinderId: 'g-1', brewerId: 'g-3', recipeId: 'v60-iced', iceG: 100 })], [bean], [grinder], [{ brewId: brew().id, drink: 'icedFilter' } as never])
     const head = csv.replace('\uFEFF', '').trim().split('\r\n')[0].split(',')
-    expect(head.slice(-4)).toEqual(['grinder_id', 'brewer_id', 'recipe_id', 'ice_g'])
-    expect(rows(csv)[0]).toMatchObject({ grinder_id: 'g-1', brewer_id: 'g-3', recipe_id: 'v60-iced', ice_g: '100' })
+    expect(head.slice(-5)).toEqual(['grinder_id', 'brewer_id', 'recipe_id', 'ice_g', 'used_in_drink'])
+    expect(rows(csv)[0]).toMatchObject({ grinder_id: 'g-1', brewer_id: 'g-3', recipe_id: 'v60-iced', ice_g: '100', used_in_drink: 'icedFilter' })
   })
 })
