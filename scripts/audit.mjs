@@ -158,7 +158,7 @@ async function runAxe(browser) {
       }
     }
     /** ภาพหน้าจอเต็มหน้าเก็บใน .audit/ ให้คนดูด้วยตา */
-    const shot = (name) => page.screenshot({ path: `${OUT_DIR}/${colorScheme}-${name}.png`, fullPage: true })
+    const shot = (name) => page.screenshot({ path: `${OUT_DIR}/${colorScheme}-${name}.png`, fullPage: true, style: 'nav { position: static !important }' })
     const nav = (i) => page.locator('nav button').nth(i).click()
     const click = (name) => page.getByRole('button', { name }).first().click()
 
@@ -191,7 +191,13 @@ async function runAxe(browser) {
     await page.waitForTimeout(1200)
     await scan('จับเวลา — กำลังชง')
     await click(both('assistant.finish'))
-    await scan('ชงเสร็จ — ชิม & ให้คะแนน')
+    await page.getByRole('button', { name: both('assistant.rateLater') }).waitFor()
+    await scan('ชงเสร็จ — เก็บให้แล้ว เลือกว่าจะทำอะไรต่อ')
+    await click(both('assistant.rateLater'))
+    await page.getByRole('region', { name: both('rate.aria') }).waitFor()
+    await scan('ชง — เตือนแก้วที่ยังไม่ได้ให้คะแนน')
+    await click(both('rate.now'))
+    await scan('ให้คะแนนแก้วที่ค้าง (กาแฟเปล่า)')
 
     await nav(1)
     await scan('บันทึก (รายการ)')
@@ -327,6 +333,43 @@ async function runAxe(browser) {
     await page.getByRole('timer').waitFor()
     await scan('จับเวลา — ช่วงผ่อนแรงดัน')
     await shot('brewing-espresso-lever')
+
+    // --- แก้วเดียว คะแนนรอบเดียว: ช็อตเสร็จ → ทำลาเต้เย็นต่อ → ให้คะแนน → เปิดดูย้อนหลัง ---
+    await click(both('assistant.finish'))
+    await page.getByRole('button', { name: both('assistant.rateLater') }).waitFor()
+    await scan('ช็อตเสร็จ — ดื่มเปล่าหรือทำเมนูต่อ (ไทย)')
+    await shot('cup-1-shot-done')
+    await click(bothDrink('d.icedLatte.name'))
+    await page.getByRole('heading', { name: bothDrink('d.icedLatte.name'), level: 2 }).waitFor()
+    await scan('แก้วที่กำลังทำจากช็อตเมื่อกี้ (ไทย)')
+    await shot('cup-2-making')
+    await click(bothDrink('v.later'))
+    await page.getByRole('region', { name: both('rate.aria') }).waitFor()
+    await scan('ชง — เตือนให้คะแนนลาเต้เย็น (ไทย)')
+    await shot('cup-3-reminder')
+    await click(both('rate.now'))
+    await page.getByRole('heading', { name: bothDrink('d.icedLatte.name'), level: 2 }).waitFor()
+    await page.getByRole('button', { name: /^3 (ดาว|stars)$/ }).first().click()
+    await click(bothDrink('t.weakMilk'))
+    await scan('ให้คะแนนทั้งแก้ว + คำแนะนำรวม (ไทย)')
+    await shot('cup-4-rating')
+    await nav(1)
+    await page.getByRole('group', { name: both('cup.kindAria') }).waitFor()
+    await scan('บันทึก — กาแฟเปล่าและเมนูรวมกัน (ไทย)')
+    await shot('cup-5-log')
+    await page.getByRole('button', { name: new RegExp(`^(${escape(th['cup.open'])}|${escape(en['cup.open'])}) .*(Ethiopia)`) }).last().click()
+    await page.getByRole('heading', { name: bothDrink('d.icedLatte.name'), level: 2 }).waitFor()
+    await scan('เปิดแก้วเย็นที่บันทึกไว้ มีคำแนะนำ (ไทย)')
+    await shot('cup-6-reopen-drink')
+    await nav(1)
+    await page.getByRole('button', { name: new RegExp(`^(${escape(th['brew.card.edit'])}|${escape(en['brew.card.edit'])}) V60`) }).first().click()
+    await page.getByRole('form').waitFor()
+    await scan('เปิดบันทึกการชงเดิม มีคำแนะนำ (ไทย)')
+    await shot('cup-7-reopen-brew')
+    await nav(3)
+    await page.getByRole('region', { name: both('insights.drinks') }).waitFor()
+    await scan('สรุป — มีเมนูที่ทำ (ไทย)')
+    await shot('cup-8-insights')
 
     if (errors.length) fail(`[${colorScheme}] console error: ${[...new Set(errors)].join(' | ')}`)
     await context.close()
@@ -493,6 +536,7 @@ function sampleBackup() {
       advice: { kind: 'underExtracted', adjustment: { variable: 'grind', direction: 'finer', steps: 1, from: 22, to: 21 }, alternatives: [{ variable: 'temp', deltaC: 2, from: 94, to: 96 }], notes: [] } }),
     brew(2, { rating: 5, balance: 0, body: 0, tds: 1.35, yieldG: 205, isBest: true, flavorTags: ['berry'], advice: { kind: 'best', alternatives: [], notes: [] } }),
     brew(3, { method: 'espresso', beanId: 'b1', doseG: 18, waterG: 36, yieldG: 36, tds: 9.5, totalTimeSec: 18, rating: 2, balance: 2, sourAndBitter: true }),
+    brew(4, { method: 'espresso', beanId: 'b1', doseG: 18, waterG: 36, totalTimeSec: 29 }),
     brew(5, { rating: 4, tds: 1.6, yieldG: 200 }),
     brew(8, { method: 'chemex', beanId: 'b3', doseG: 30, waterG: 480, rating: 4, tds: 1.1, yieldG: 420 }),
   ]
@@ -500,10 +544,12 @@ function sampleBackup() {
   const drinks = [
     { id: 'd1', madeAt: iso(1), drink: 'icedLatte', beanId: 'b1', settings: drinkSettings, amounts: { coffee: 18, shot: 36, ice: 120, milk: 130 },
       taste: 'weak', baseTaste: 'fine', advice: { part: 'milk', kind: 'lessMilk' }, next: { ...drinkSettings, strength: 1 }, ...stamp },
+    { id: 'd2', madeAt: iso(4), drink: 'icedAmericano', beanId: 'b1', brewId: 'r4', rating: 4, settings: drinkSettings, amounts: { coffee: 18, shot: 36, ice: 125, water: 90 },
+      taste: 'good', advice: { part: 'none', kind: 'keep' }, ...stamp },
   ]
   return {
     app: 'brew-log',
-    formatVersion: 2,
+    formatVersion: 3,
     exportedAt: iso(0),
     data: { beans, gear, recipes: [], brews, drinks, settings: { language: 'en', units: 'metric', theme: 'system', defaultMethod: 'v60' } },
   }

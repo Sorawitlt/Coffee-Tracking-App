@@ -1,5 +1,6 @@
 import { roundTo } from '../calc'
 import { advise, type DialInInput } from '../dialIn'
+import { ESPRESSO_FAST_SEC } from '../methods'
 import type { Advice, Method } from '../types'
 import { planDrink, sizesOf, teaBrewOf } from './plan'
 import { hasIce, isCoffeeDrink, type DrinkSpec } from './specs'
@@ -33,8 +34,11 @@ export interface DrinkAdvice extends DrinkFix {
   tasteBaseNext: boolean
 }
 
-/** การชงล่าสุดของกาแฟในแก้วนี้ — ใช้บอกเบอร์บด/อุณหภูมิที่ควรเปลี่ยนเป็นตัวเลข */
-export type CoffeeContext = Pick<DialInInput, 'grindSetting' | 'grindScale' | 'canAdjustGrind' | 'tempC'>
+/**
+ * กาแฟที่ใช้ในแก้วนี้ — ใช้บอกเบอร์บด/อุณหภูมิที่ควรเปลี่ยนเป็นตัวเลข
+ * เวลาไหลและ "เปรี้ยวและขมพร้อมกัน" ส่งมาเฉพาะเมื่อรู้แน่ว่าแก้วนี้ทำจากช็อตนั้น (`brewId`)
+ */
+export type CoffeeContext = Pick<DialInInput, 'grindSetting' | 'grindScale' | 'canAdjustGrind' | 'tempC' | 'totalTimeSec' | 'espressoLimits' | 'sourAndBitter'>
 
 export const BASE_METHOD: Partial<Record<DrinkSpec['base'], Method>> = { espresso: 'espresso', filter: 'v60', concentrate: 'coldBrew' }
 
@@ -94,6 +98,8 @@ export function onlyChanges(spec: DrinkSpec, kind: DrinkAdviceKind, before: Drin
     return from === 0 || Math.abs((q.amounts[id] ?? 0) - from) / from >= TASTEABLE
   })
 }
+
+const shotRanFast = (c: CoffeeContext) => c.totalTimeSec !== undefined && c.totalTimeSec < (c.espressoLimits?.fastSec ?? ESPRESSO_FAST_SEC)
 
 export function adviseDrink(
   spec: DrinkSpec,
@@ -217,6 +223,8 @@ export function adviseDrink(
         if (base !== 'fine') return [fixCoffee({ balance: 1 }), weaker(), sweet(1)]
         return [spec.growth ? tip('milk', 'coolerMilk') : [], weaker(), espresso ? shotYield(-4) : []]
       case 'weak':
+        // ช็อตไหลเร็วเกินเป็นค่าที่วัดได้ → กาแฟบางตั้งแต่ต้นทาง แก้ที่ช็อตก่อนลดน้ำหรือนม
+        if (espresso && base !== 'fine' && shotRanFast(context)) return [fixCoffee({ body: -1 }), stronger(), changeShots(1)]
         // ดริป: เพิ่มผงคือการแก้ที่ตัวกาแฟอยู่แล้ว และขยับมากพอให้ชิมออก (ขั้นของ Dial-in เล็กกว่า 8%)
         if (base === 'same' && spec.base !== 'filter') return [...(espresso ? [shotYield(-4), changeShots(1)] : [fixCoffee({ body: -1 })]), stronger()]
         return [stronger(), espresso ? changeShots(1) : []]

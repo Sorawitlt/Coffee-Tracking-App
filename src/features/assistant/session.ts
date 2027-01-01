@@ -1,10 +1,13 @@
 import type { BrewPlan, PlanStep } from '../../domain/brewPlan'
 import { buildPlan } from '../../domain/brewPlan'
+import { isDrinkSettings } from '../../domain/backup'
 import type { BrewDraft } from '../../domain/brewDraft'
+import { DRINK_IDS, type DrinkId } from '../../domain/drinks'
 import { METHOD_PROFILES } from '../../domain/methods'
 import { READY, elapsedMs, type TimerState } from '../../domain/timer'
 import { METHODS, type Method, type Recipe, type StepAction } from '../../domain/types'
 import { numberToText } from '../formUtil'
+import type { PlannedDrink } from '../brew/brewRequest'
 import { draftToForm, toDateTimeLocal, type BrewFormValues } from '../brew/brewForm'
 
 /**
@@ -42,11 +45,18 @@ export interface AssistantSession {
   timer: TimerState
   /** เวลาที่กดเริ่มจับเวลาครั้งแรก (epoch ms) — ใช้เป็นเวลาที่ชงตอนบันทึก */
   startedAtMs?: number
+  /** รหัสของบันทึกที่เก็บให้เองเมื่อชงเสร็จ — จองก่อนบันทึก จึงไม่บันทึกหรือหักเมล็ดซ้ำแม้แอปถูกปิดกลางทาง */
+  brewId?: string
+  /** บันทึกนั้นลงฐานข้อมูลแล้ว */
+  stored?: boolean
+  /** มาจากหน้าเมนู: ชงเสร็จแล้วทำแก้วนี้ต่อ */
+  forDrink?: PlannedDrink
 }
 
 export function newSession(
   input: SessionInput,
   recipe: Pick<Recipe, 'waterG' | 'steps' | 'totalTimeSec' | 'timeRangeSec'> & Partial<Pick<Recipe, 'name' | 'isDefault'>>,
+  forDrink?: PlannedDrink,
 ): AssistantSession {
   return {
     version: SESSION_VERSION,
@@ -54,6 +64,7 @@ export function newSession(
     plan: buildPlan(recipe, { waterG: input.waterG }),
     ...(recipe.isDefault === false && recipe.name ? { recipeName: recipe.name } : {}),
     timer: READY,
+    ...(forDrink ? { forDrink } : {}),
   }
 }
 
@@ -135,6 +146,11 @@ function parseTimer(v: unknown): TimerState | undefined {
   }
 }
 
+/** เมนูที่จำไว้ผิดรูปแบบ → แค่ลืมเมนู ไม่ทิ้งการชง */
+function parsePlanned(v: unknown): PlannedDrink | undefined {
+  return isObject(v) && DRINK_IDS.includes(v.id as DrinkId) && isDrinkSettings(v.settings) ? { id: v.id as DrinkId, settings: v.settings } : undefined
+}
+
 /** ตรวจ JSON ที่อ่านจาก storage — ผิดรูปแบบข้อใดข้อหนึ่ง = `undefined` */
 export function parseSession(value: unknown): AssistantSession | undefined {
   if (!isObject(value) || value.version !== SESSION_VERSION) return undefined
@@ -160,6 +176,9 @@ export function parseSession(value: unknown): AssistantSession | undefined {
   // เริ่มจับเวลาแล้วต้องมีเวลาเริ่ม (ใช้เป็น brewedAt)
   if (timer.status !== 'ready' && value.startedAtMs === undefined) return undefined
 
+  const forDrink = parsePlanned(value.forDrink)
+  const brewId = isStr(value.brewId) && value.brewId !== '' ? value.brewId : undefined
+
   return {
     version: SESSION_VERSION,
     input: input as unknown as SessionInput,
@@ -171,6 +190,8 @@ export function parseSession(value: unknown): AssistantSession | undefined {
     ...(value.recipeName === undefined ? {} : { recipeName: value.recipeName as string }),
     timer,
     ...(value.startedAtMs === undefined ? {} : { startedAtMs: value.startedAtMs as number }),
+    ...(brewId ? { brewId, ...(value.stored === true ? { stored: true } : {}) } : {}),
+    ...(forDrink ? { forDrink } : {}),
   }
 }
 

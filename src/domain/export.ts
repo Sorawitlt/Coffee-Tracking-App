@@ -26,7 +26,7 @@ export function toLocalDateTime(iso: string): string {
 const round = (n: number | undefined, decimals: number) => (n === undefined ? undefined : roundTo(n, decimals))
 
 /** การชงเรียงจากเก่า → ใหม่ (เหมาะกับการทำกราฟ/Pivot ใน Spreadsheet) */
-export function brewsToCsv(brews: readonly Brew[], beans: readonly Bean[], gear: readonly Gear[]): string {
+export function brewsToCsv(brews: readonly Brew[], beans: readonly Bean[], gear: readonly Gear[], drinks: readonly DrinkLog[] = []): string {
   const beanById = new Map(beans.map((b) => [b.id, b]))
   const gearById = new Map(gear.map((g) => [g.id, g]))
   const sorted = [...brews].sort((a, b) => a.brewedAt.localeCompare(b.brewedAt))
@@ -81,6 +81,8 @@ export function brewsToCsv(brews: readonly Brew[], beans: readonly Bean[], gear:
     { header: 'brewer_id', value: (r) => r.brew.brewerId },
     { header: 'recipe_id', value: (r) => r.brew.recipeId },
     { header: 'ice_g', value: (r) => r.brew.iceG },
+    // การชงที่เอาไปทำเมนู: คะแนนอยู่ในไฟล์เมนู (`brew_id` ตรงกัน)
+    { header: 'used_in_drink', value: (r) => drinks.filter((d) => d.brewId === r.brew.id).map((d) => d.drink).join(';') },
   ]
   return toCsv(rows, columns)
 }
@@ -136,7 +138,7 @@ export function gearToCsv(gear: readonly Gear[]): string {
 
 /**
  * แก้วที่ทำจาก "เมนู" เรียงจากเก่า → ใหม่ — ปริมาณเป็นค่าที่บันทึกไว้ตอนทำ (หน่วย g)
- * ช็อต/ดริปที่ใช้อยู่ในไฟล์การชง (เชื่อมด้วย `bean_id`)
+ * ช็อต/ดริปที่ใช้อยู่ในไฟล์การชง (เชื่อมด้วย `brew_id` — แก้วที่บันทึกก่อนมีการผูกช็อตว่างไว้)
  */
 export function drinksToCsv(drinks: readonly DrinkLog[], beans: readonly Bean[]): string {
   const beanById = new Map(beans.map((b) => [b.id, b]))
@@ -159,6 +161,8 @@ export function drinksToCsv(drinks: readonly DrinkLog[], beans: readonly Bean[])
     { header: 'fix_part', value: (d) => d.advice?.part },
     { header: 'fix', value: (d) => d.advice?.kind },
     { header: 'notes', value: (d) => d.notes },
+    { header: 'brew_id', value: (d) => d.brewId },
+    { header: 'rating', value: (d) => d.rating },
   ]
   return toCsv(sorted, columns)
 }

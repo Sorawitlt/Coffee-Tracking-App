@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { MessageKey } from '../../i18n'
-import { listBeans, listBrews, listRecipes, useLive } from '../../db'
+import { listBeans, listBrews, listDrinks, listRecipes, useLive } from '../../db'
+import { filterCups, listCups } from '../../domain/drinks'
 import { filterBrews, RANGE_PRESETS, rangeStart, type RangePreset } from '../../domain/history'
 import { ratingSummary } from '../../domain/insights'
 import { METHODS, type Method } from '../../domain/types'
@@ -8,6 +9,7 @@ import { SelectField } from '../../components/fields'
 import { useT } from '../../i18n/I18nProvider'
 import { METHOD_LABEL } from '../labels'
 import { BestRecipes } from './BestRecipes'
+import { DrinksMade } from './DrinksMade'
 import { ControlChart } from './ControlChart'
 import { RatingChart } from './RatingChart'
 
@@ -28,15 +30,18 @@ export default function InsightsPage() {
   const [beanId, setBeanId] = useState('')
   const [method, setMethod] = useState<Method | ''>('')
   const brews = useLive(() => listBrews())
+  const drinks = useLive(() => listDrinks())
   const beanList = useLive(() => listBeans({ includeArchived: true }))
   const library = useLive(() => listRecipes())
-  if (!brews || !beanList) return null
+  if (!brews || !beanList || !drinks) return null
 
   const beans = new Map(beanList.map((b) => [b.id, b]))
   const scoped = filterBrews(brews, { beanId: beanId || undefined, method: method || undefined, since: rangeStart(range) }, beans)
+  const scopedDrinks = filterCups(listCups(brews, drinks), { kind: 'drink', beanId: beanId || undefined, method: method || undefined, since: rangeStart(range) }, beans)
+    .flatMap((c) => (c.kind === 'drink' ? [c.drink] : []))
   const summary = ratingSummary(scoped)
 
-  if (brews.length === 0) {
+  if (brews.length === 0 && drinks.length === 0) {
     return (
       <section aria-label={t('insights.title')} className="space-y-3">
         <h2 className="text-xl font-bold">{t('insights.title')}</h2>
@@ -110,6 +115,7 @@ export default function InsightsPage() {
           <ControlChart brews={scoped} beans={beans} />
         </>
       )}
+      <DrinksMade drinks={scopedDrinks} />
     </section>
   )
 }

@@ -161,21 +161,26 @@ describe('ชง V60 ตามผู้ช่วย → บันทึก', () 
     advance(125) // รวม 171 วินาที
     await user.click(screen.getByRole('button', { name: '✓ เสร็จสิ้น' }))
 
-    // สรุป: ยังไม่ได้บันทึก/ยังไม่หัก
+    // ชงเสร็จ: เก็บและหักเมล็ดให้ทันที
     expect(await screen.findByRole('region', { name: 'ชงเสร็จแล้ว' })).toBeInTheDocument()
     expect(screen.getByText('2:51')).toBeInTheDocument()
-    expect(await db.brews.count()).toBe(0)
-    expect((await db.beans.get(bean.id))!.remainingG).toBe(250)
+    expect(await screen.findByText(/เก็บไว้ในแท็บบันทึกแล้ว หักเมล็ด 15 g/)).toBeInTheDocument()
+    expect((await db.brews.toArray())[0]).toMatchObject({ needsRating: true })
+    expect((await db.beans.get(bean.id))!.remainingG).toBe(235)
 
-    await user.click(screen.getByRole('button', { name: 'บันทึกการชง' }))
-    expect(await screen.findByText(/ค่าจากผู้ช่วยชง — เวลาชงจริง 2:51/)).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'ดื่มเลย แล้วให้คะแนน' }))
+    expect(await screen.findByRole('form', { name: 'ให้คะแนนแก้วนี้' })).toBeInTheDocument()
     expect(screen.getByLabelText('เวลาชง (วินาที)')).toHaveValue('171')
     expect(screen.getByLabelText(/^กาแฟ \(g\)/)).toHaveValue('15')
 
+    await user.click(screen.getByRole('button', { name: '5 ดาว' }))
     await user.click(screen.getByRole('button', { name: 'บันทึก' }))
-    expect(await screen.findByText('✓ บันทึกการชงแล้ว')).toBeInTheDocument()
+    await user.click(await screen.findByRole('button', { name: 'เสร็จสิ้น' }))
+    expect(await screen.findByText('✓ บันทึกแก้วนี้แล้ว')).toBeInTheDocument()
 
+    expect(await db.brews.count()).toBe(1)
     const [brew] = await db.brews.toArray()
+    expect(brew.needsRating).toBeUndefined()
     expect(brew).toMatchObject({
       method: 'v60', beanId: bean.id, recipeId: 'default-v60', doseG: 15, waterG: 240, tempC: 94, totalTimeSec: 171,
     })
@@ -198,7 +203,7 @@ describe('ชง V60 ตามผู้ช่วย → บันทึก', () 
     await clickStartTimer(user)
     advance(171)
     await user.click(screen.getByRole('button', { name: '✓ เสร็จสิ้น' }))
-    await user.click(await screen.findByRole('button', { name: 'บันทึกการชง' }))
+    await user.click(await screen.findByRole('button', { name: 'ดื่มเลย แล้วให้คะแนน' }))
 
     await user.click(await screen.findByRole('button', { name: '3 ดาว' }))
     await user.click(screen.getByRole('button', { name: 'ขม' }))
@@ -213,7 +218,7 @@ describe('ชง V60 ตามผู้ช่วย → บันทึก', () 
     expect((await db.brews.toArray())[0]).toMatchObject({ rating: 3, balance: 1, totalTimeSec: 171 })
 
     await user.click(screen.getByRole('button', { name: 'เสร็จสิ้น' }))
-    expect(await screen.findByText('✓ บันทึกการชงแล้ว')).toBeInTheDocument()
+    expect(await screen.findByText('✓ บันทึกแก้วนี้แล้ว')).toBeInTheDocument()
     expect(await screen.findByRole('form', { name: 'เตรียมชง' })).toBeInTheDocument()
     expect(await db.brews.count()).toBe(1)
   })
@@ -230,13 +235,13 @@ describe('ชง V60 ตามผู้ช่วย → บันทึก', () 
     await clickStartTimer(user)
     advance(30)
     await user.click(screen.getByRole('button', { name: '✓ เสร็จสิ้น' }))
-    await user.click(await screen.findByRole('button', { name: 'บันทึกการชง' }))
+    await user.click(await screen.findByRole('button', { name: 'ดื่มเลย แล้วให้คะแนน' }))
 
     expect(await screen.findByText('▲ เปลี่ยน · ครั้งก่อน 18')).toBeInTheDocument()
     expect(screen.getByLabelText('เบอร์บด')).toHaveValue('17')
   })
 
-  it('ยกเลิกในฟอร์มบันทึก → กลับหน้าสรุป ผลการชงยังอยู่', async () => {
+  it('ยกเลิกในหน้าให้คะแนน → บันทึกยังอยู่และยังค้างให้คะแนน', async () => {
     await seedBean()
     const { user } = setup()
     await screen.findByRole('form', { name: 'เตรียมชง' })
@@ -244,13 +249,12 @@ describe('ชง V60 ตามผู้ช่วย → บันทึก', () 
     await clickStartTimer(user)
     advance(30)
     await user.click(screen.getByRole('button', { name: '✓ เสร็จสิ้น' }))
-    await user.click(await screen.findByRole('button', { name: 'บันทึกการชง' }))
+    await user.click(await screen.findByRole('button', { name: 'ดื่มเลย แล้วให้คะแนน' }))
     await user.click(await screen.findByRole('button', { name: 'ยกเลิก' }))
 
-    expect(await screen.findByRole('region', { name: 'ชงเสร็จแล้ว' })).toBeInTheDocument()
-    expect(screen.getByText('0:30')).toBeInTheDocument()
-    expect(loadSession()!.timer.status).toBe('finished')
-    expect(await db.brews.count()).toBe(0)
+    expect(await screen.findByRole('form', { name: 'เตรียมชง' })).toBeInTheDocument()
+    expect(loadSession()).toBeUndefined()
+    expect(await db.brews.toArray()).toMatchObject([{ needsRating: true, totalTimeSec: 30 }])
   })
 
   it('กดเสร็จสิ้นพลาด → “กลับไปจับเวลาต่อ” ได้ เริ่มต่อจากเวลาตอนกด', async () => {
@@ -264,14 +268,17 @@ describe('ชง V60 ตามผู้ช่วย → บันทึก', () 
     advance(300) // อยู่หน้าสรุปนาน ไม่ถูกนับ
     await user.click(await screen.findByRole('button', { name: '↩ กลับไปจับเวลาต่อ' }))
 
+    expect(await screen.findByRole('button', { name: '▶ ต่อ' })).toBeInTheDocument()
     expect(timerText()).toBe('0:50')
-    expect(screen.getByRole('button', { name: '▶ ต่อ' })).toBeInTheDocument()
+    // ยังไม่จบจริง → บันทึกที่เก็บให้ถูกลบ เมล็ดกลับเข้าถุง
+    expect(await db.brews.count()).toBe(0)
+    expect((await db.beans.toArray())[0].remainingG).toBe(250)
     await user.click(screen.getByRole('button', { name: '▶ ต่อ' }))
     advance(10)
     expect(timerText()).toBe('1:00')
   })
 
-  it('ทิ้งผลการชง: ต้องยืนยัน ไม่บันทึก ไม่หักน้ำหนัก และล้างเซสชัน', async () => {
+  it('ทิ้งผลการชง: ต้องยืนยัน ลบบันทึกที่เก็บให้ คืนเมล็ด และล้างเซสชัน', async () => {
     const bean = await seedBean()
     const { user } = setup()
     await screen.findByRole('form', { name: 'เตรียมชง' })
@@ -318,8 +325,7 @@ describe('Espresso', () => {
     advance(28)
     expect(player.play).toHaveBeenCalledWith('target', expect.anything())
     await user.click(screen.getByRole('button', { name: '✓ เสร็จสิ้น' }))
-    await user.click(await screen.findByRole('button', { name: 'บันทึกการชง' }))
-    await user.click(await screen.findByRole('button', { name: 'บันทึก' }))
+    expect(await screen.findByText('ช็อตนี้จะเอาไปทำอะไรต่อ')).toBeInTheDocument()
 
     await waitFor(async () => expect(await db.brews.count()).toBe(1))
     const [brew] = await db.brews.toArray()
@@ -327,6 +333,39 @@ describe('Espresso', () => {
       method: 'espresso', beanId: bean.id, doseG: 18, waterG: 36, totalTimeSec: 28, grinderId: grinder.id,
       recipeId: 'default-espresso',
     })
+  })
+
+  it('ช็อตเสร็จ → เลือกลาเต้เย็น → แก้วใหม่ใช้ช็อตนั้นโดยไม่ต้องกรอกซ้ำ ให้คะแนนรอบเดียว หักเมล็ดครั้งเดียว', async () => {
+    const bean = await seedBean()
+    const { user } = setup()
+    await user.selectOptions(await screen.findByLabelText(/วิธีชง/), 'espresso')
+    await clickStartBrew(user)
+    await clickStartTimer(user)
+    advance(28)
+    await user.click(screen.getByRole('button', { name: '✓ เสร็จสิ้น' }))
+    await user.click(await screen.findByRole('button', { name: 'ลาเต้เย็น' }))
+
+    expect(await screen.findByRole('heading', { name: 'ลาเต้เย็น', level: 2 }, { timeout: 5000 })).toBeInTheDocument()
+    const [brew] = await db.brews.toArray()
+    const [drink] = await db.drinks.toArray()
+    expect(drink).toMatchObject({ drink: 'icedLatte', brewId: brew.id, beanId: bean.id, needsRating: true, settings: { shotDoseG: 18, shotYieldG: 36 } })
+    // คะแนนที่ค้างย้ายไปอยู่ที่แก้ว ช็อตไม่ค้างแล้ว
+    expect(brew.needsRating).toBeUndefined()
+    expect(loadSession()).toBeUndefined()
+
+    await user.click(screen.getByRole('button', { name: '480' }))
+    await waitFor(async () => expect((await db.drinks.toArray())[0].settings.sizeMl).toBe(480))
+
+    await user.click(screen.getByRole('button', { name: '3 ดาว' }))
+    await user.click(screen.getByRole('button', { name: 'นมกลบกาแฟ' }))
+    await user.click(screen.getByRole('button', { name: 'อร่อยอยู่แล้ว' }))
+    await user.click(screen.getByRole('button', { name: 'บันทึก และจำค่าที่ปรับไว้ใช้แก้วหน้า' }))
+    expect(await screen.findByText('✓ บันทึกแก้วนี้แล้ว')).toBeInTheDocument()
+    const [rated] = await db.drinks.toArray()
+    expect(rated).toMatchObject({ rating: 3, taste: 'weak', baseTaste: 'fine', advice: { part: 'milk', kind: 'lessMilk' } })
+    expect(rated.needsRating).toBeUndefined()
+    expect(await db.brews.count()).toBe(1)
+    expect((await db.beans.get(bean.id))!.remainingG).toBe(232)
   })
 })
 
@@ -359,6 +398,21 @@ describe('กลับมาชงต่อหลังปิดแอป', () =
     setup()
     expect(await screen.findByRole('region', { name: 'ชงเสร็จแล้ว' })).toBeInTheDocument()
     expect(screen.getByText('2:51')).toBeInTheDocument()
+    await waitFor(async () => expect(await db.brews.count()).toBe(1))
+  })
+
+  it('ปิดแอปที่หน้าชงเสร็จแล้วเปิดใหม่ → ไม่บันทึกและไม่หักเมล็ดซ้ำ แม้ปิดก่อนจดว่าเก็บแล้ว', async () => {
+    const bean = await seedBean()
+    seedSession({ timer: { status: 'finished', elapsedMs: 171_000 }, startedAtMs: NOW.getTime() - 400_000 }, bean.id)
+    const first = setup()
+    expect(await screen.findByText(/เก็บไว้ในแท็บบันทึกแล้ว/)).toBeInTheDocument()
+    first.unmount()
+    const { stored: _, ...lost } = loadSession()!
+    saveSession(lost)
+    setup()
+    expect(await screen.findByText(/เก็บไว้ในแท็บบันทึกแล้ว/)).toBeInTheDocument()
+    expect(await db.brews.count()).toBe(1)
+    expect((await db.beans.get(bean.id))!.remainingG).toBe(235)
   })
 
   it('ข้อมูลเซสชันเสีย → เปิดมาที่หน้าเตรียมชงตามปกติ', async () => {

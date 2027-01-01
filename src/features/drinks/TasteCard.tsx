@@ -1,10 +1,9 @@
 import type { ReactNode } from 'react'
 import { Button } from '../../components/Button'
 import {
-  BASE_TASTES, asksBase, tasteOptions,
+  BASE_METHOD, BASE_TASTES, asksBase, isCoffeeDrink, tasteOptions,
   type BaseTaste, type DrinkAdvice, type DrinkFix, type DrinkSettings, type DrinkSpec, type DrinkTaste,
 } from '../../domain/drinks'
-import { BASE_METHOD } from '../../domain/drinks'
 import { useI18n } from '../../i18n/I18nProvider'
 import { describeAdvice } from '../brew/adviceText'
 import { CHIP, Card, OutLink } from '../guide/parts'
@@ -17,9 +16,15 @@ interface Props {
   settings: DrinkSettings
   taste?: DrinkTaste
   baseTaste: BaseTaste
+  /** เคยชิมช็อตเปล่า ๆ และบอกไว้แล้ว → ไม่ถามซ้ำ */
+  baseKnown?: boolean
   advice?: DrinkAdvice
   /** ตัวเลขของช็อต/ดริปมาจากการชงที่บันทึกไว้ */
   hasBrew: boolean
+  /** ผูกกับช็อตของแก้วนี้จริง ไม่ใช่เดาจากช็อตล่าสุด */
+  linked?: boolean
+  /** แสดงเหนือตัวเลือกรส (ดาว) */
+  top?: ReactNode
   onTaste: (taste: DrinkTaste | undefined) => void
   onBaseTaste: (base: BaseTaste) => void
   /** ใช้ทางเลือกสำรองแทนคำแนะนำหลัก */
@@ -29,11 +34,12 @@ interface Props {
 }
 
 /** ชิม → บอกว่าแก้ส่วนไหนก่อน ทีละ 1 อย่าง */
-export function TasteCard({ spec, settings, taste, baseTaste, advice, hasBrew, onTaste, onBaseTaste, onPickAlternative, onGoBrew, children }: Props) {
+export function TasteCard({ spec, settings, taste, baseTaste, baseKnown, advice, hasBrew, linked, top, onTaste, onBaseTaste, onPickAlternative, onGoBrew, children }: Props) {
   const dt = useDrinkT()
   const symptom = taste === 'sour' || taste === 'bitter' || taste === 'weak' ? taste : undefined
   return (
     <Card title={dt('t.title')}>
+      {top}
       <p className="text-sm text-stone-700 dark:text-stone-300">{dt('t.hint')}</p>
       <div role="group" aria-label={dt('t.title')} className="flex flex-wrap gap-2">
         {tasteOptions(spec, settings).map((id) => (
@@ -48,7 +54,7 @@ export function TasteCard({ spec, settings, taste, baseTaste, advice, hasBrew, o
           </button>
         ))}
       </div>
-      {symptom && asksBase(spec, taste) && (
+      {symptom && asksBase(spec, taste) && !baseKnown && (
         <Options
           label={dt('b.title')}
           value={baseTaste}
@@ -56,13 +62,13 @@ export function TasteCard({ spec, settings, taste, baseTaste, advice, hasBrew, o
           options={BASE_TASTES.map((value) => ({ value, label: value === 'same' ? dt(`b.same.${symptom}`) : dt(`b.${value}`) }))}
         />
       )}
-      {advice && <AdviceBox {...{ spec, settings, advice, hasBrew, onPickAlternative, onGoBrew }} />}
-      {taste && children}
+      {advice && <AdviceBox {...{ spec, settings, taste, baseTaste, advice, hasBrew, linked, onPickAlternative, onGoBrew }} />}
+      {children}
     </Card>
   )
 }
 
-function AdviceBox({ spec, settings, advice, hasBrew, onPickAlternative, onGoBrew }: Pick<Props, 'spec' | 'settings' | 'hasBrew' | 'onPickAlternative' | 'onGoBrew'> & { advice: DrinkAdvice }) {
+function AdviceBox({ spec, settings, taste, baseTaste, advice, hasBrew, linked, onPickAlternative, onGoBrew }: Pick<Props, 'spec' | 'settings' | 'taste' | 'baseTaste' | 'hasBrew' | 'linked' | 'onPickAlternative' | 'onGoBrew'> & { advice: DrinkAdvice }) {
   const { t } = useI18n()
   const dt = useDrinkT()
   const good = advice.kind === 'keep'
@@ -75,7 +81,7 @@ function AdviceBox({ spec, settings, advice, hasBrew, onPickAlternative, onGoBre
       <div>
         {!good && advice.kind !== 'limit' && <p className="text-sm font-semibold text-amber-900 dark:text-amber-300">{dt('a.first', { part: dt(`part.${advice.part}`) })}</p>}
         <p className="text-lg font-bold">{coffee?.action ?? dt(`a.${advice.kind}.do`)}</p>
-        {coffee?.action && hasBrew && <p className="text-sm">{dt('a.coffeeFrom')}</p>}
+        {coffee?.action && hasBrew && <p className="text-sm">{dt(linked ? 'a.coffeeThis' : 'a.coffeeFrom')}</p>}
       </div>
       {changes.length > 0 && (
         <div>
@@ -86,6 +92,16 @@ function AdviceBox({ spec, settings, advice, hasBrew, onPickAlternative, onGoBre
             ))}
           </ul>
         </div>
+      )}
+      {isCoffeeDrink(spec) && (
+        <dl className="space-y-1 rounded-lg bg-white/70 p-2 text-sm dark:bg-stone-900/60">
+          {(['coffee', 'mix'] as const).map((side) => (
+            <div key={side} className="flex gap-2">
+              <dt className="w-20 shrink-0 font-semibold">{dt(side === 'mix' ? 'w.mix' : `w.${spec.base}` as 'w.espresso')}</dt>
+              <dd className="min-w-0 flex-1">{dt(sideStatus(advice, side, good || (side === 'coffee' && baseTaste === 'fine' && taste !== undefined)))}</dd>
+            </div>
+          ))}
+        </dl>
       )}
       <p className="text-sm">
         {!good && advice.kind !== 'limit' && <strong>{dt('a.why')}: </strong>}
@@ -109,4 +125,11 @@ function AdviceBox({ spec, settings, advice, hasBrew, onPickAlternative, onGoBre
       )}
     </div>
   )
+}
+
+/** ทั้งแก้วต้องแก้ฝั่งไหน: กาแฟ หรือส่วนผสม — แก้ทีละฝั่ง อีกฝั่งใช้ค่าเดิมไปก่อน */
+function sideStatus(advice: DrinkAdvice, side: 'coffee' | 'mix', good: boolean) {
+  if (advice.kind === 'limit') return 'w.keep'
+  const fixing = advice.part !== 'none' && (advice.part === 'coffee') === (side === 'coffee')
+  return fixing ? 'w.fix' : good ? 'w.good' : 'w.keep'
 }

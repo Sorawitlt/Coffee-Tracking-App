@@ -37,15 +37,20 @@ async function clearOtherBest(brew: Brew, at: string): Promise<void> {
     .modify({ isBest: false, updatedAt: at })
 }
 
-export async function addBrew(input: BrewInput): Promise<Brew> {
+/**
+ * `id` = รหัสที่จองไว้ก่อน (ผู้ช่วยชงบันทึกเองเมื่อชงเสร็จ) — เรียกซ้ำด้วยรหัสเดิมได้ของเดิมกลับไป ไม่บันทึกและไม่หักเมล็ดซ้ำ
+ */
+export async function addBrew(input: BrewInput, id: string = newId()): Promise<Brew> {
   const at = nowIso()
-  const brew: Brew = { flavorTags: [], isBest: false, ...stripUndefined(input), id: newId(), createdAt: at, updatedAt: at }
-  await db.transaction('rw', db.brews, db.beans, async () => {
+  const brew: Brew = { flavorTags: [], isBest: false, ...stripUndefined(input), id, createdAt: at, updatedAt: at }
+  return db.transaction('rw', db.brews, db.beans, async () => {
+    const existing = await db.brews.get(id)
+    if (existing) return existing
     await db.brews.add(brew)
     await adjustRemaining(brew.beanId, -brew.doseG, at)
     await clearOtherBest(brew, at)
+    return brew
   })
-  return brew
 }
 
 export async function updateBrew(id: string, changes: BrewChanges): Promise<Brew> {
@@ -68,7 +73,9 @@ export async function updateBrew(id: string, changes: BrewChanges): Promise<Brew
 }
 
 export async function deleteBrew(id: string): Promise<void> {
-  await db.transaction('rw', db.brews, db.beans, async () => {
+  await db.transaction('rw', db.brews, db.beans, db.drinks, async () => {
+    // แก้วที่ทำจากการชงนี้ยังอยู่ แค่ไม่ผูกกันแล้ว
+    await db.drinks.filter((d) => d.brewId === id).modify((d) => { delete d.brewId })
     const prev = await db.brews.get(id)
     if (!prev) return
     await db.brews.delete(id)

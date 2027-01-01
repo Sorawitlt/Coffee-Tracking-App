@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type FormEvent, type ReactNode } from 'react'
 import {
   addBrew, deleteBrew, getSettings, listBeans, listBrews, listGear, listRecipes, updateBrew, useLive, type BrewInput,
 } from '../../db'
@@ -13,17 +13,20 @@ import { ratioPresets } from '../../domain/brewPlan'
 import { beverageG, daysOffRoast, formatRatio, freshness, ratio, roundTo, waterForDose } from '../../domain/calc'
 import { grindGuideFor, getGearModel } from '../../domain/catalog'
 import { adviceToStore } from '../../domain/dialIn'
+import { isRated } from '../../domain/drinks'
 import { snapToStep } from '../../domain/inventory'
 import { METHOD_PROFILES } from '../../domain/methods'
 import { defaultRecipeId, isDefaultRecipeId, recipeIdOf, recipeTimeRange, resolveRecipe } from '../../domain/recipes'
 import { METHODS, type Bean, type Brew, type Gear, type Method, type Recipe } from '../../domain/types'
 import type { MessageKey } from '../../i18n'
 import { useI18n } from '../../i18n/I18nProvider'
+import { Summary } from '../../components/Summary'
 import { numberToText, parseNumber } from '../formUtil'
 import { formatDateTime, formatDuration, formatGrams } from '../format'
 import { METHOD_LABEL } from '../labels'
 import { RecipeCard } from '../recipe/RecipeCard'
 import { recipeName, timeRangeText } from '../recipe/recipeText'
+import { AdviceCard } from './AdviceCard'
 import type { BrewRequest } from './brewRequest'
 import {
   brewToForm, draftToForm, formToDialValues, toDateTimeLocal, validateBrewForm, type BrewFormErrors, type BrewFormValues,
@@ -65,6 +68,12 @@ export interface BrewFormProps {
   onAskGuide?: (beanId?: string) => void
   /** mode `start`: เปิดเมนูเย็น/นม/มัทฉะ/ชา สำหรับถุงที่เลือกอยู่ */
   onAskMenu?: (beanId?: string) => void
+  /** mode `edit`: เปิดมาเพื่อให้คะแนน → พับค่าการชงไว้ */
+  toRate?: boolean
+  /** mode `edit`: ช็อตนี้อยู่ในแก้วเมนูแล้ว → ให้คะแนนและลบที่แก้วนั้นที่เดียว */
+  partOfDrink?: boolean
+  /** mode `edit`: แสดงต่อจากหัวข้อ (เช่น ทางเลือกเอาช็อตไปทำเมนู) */
+  lead?: ReactNode
 }
 
 export interface BrewFormPrefill {
@@ -108,7 +117,7 @@ function stepsFor(method: Method) {
 
 const withUnit = (v: number | undefined, unit: string) => (v === undefined ? '—' : `${formatGrams(v)}${unit}`)
 
-function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBeans, onAskGuide, onAskMenu, beans, gear, brews, recipes, defaultMethod }: InnerProps) {
+function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBeans, onAskGuide, onAskMenu, toRate, partOfDrink, lead, beans, gear, brews, recipes, defaultMethod }: InnerProps) {
   const { t, locale } = useI18n()
   const activeBeans = beans.filter((b) => !b.archived)
   const grinders = gear.filter((g) => g.type === 'grinder')
@@ -248,6 +257,19 @@ function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBe
     changed.has(key) ? withUnit(reference?.[key], unit) : undefined
   const grinderName = (id?: string) => (id ? (gear.find((g) => g.id === id)?.name ?? t('common.deletedGear')) : t('common.unspecified'))
 
+  const withAdvice = (input: BrewInput): BrewInput => {
+    const value = { ...input, ...tastingToFields(tasting) }
+    return { ...value, advice: adviceToStore(value, { bean, grinder: gear.find((g) => g.id === value.grinderId), recipe }) }
+  }
+  // บันทึกเดิม: ยังไม่ได้แก้อะไร = คำแนะนำที่เก็บไว้ตอนนั้น · แก้แล้ว = คำแนะนำของค่าใหม่ทันที
+  const [opened] = useState(() => JSON.stringify([values, tasting]))
+  const shownAdvice = (() => {
+    if (mode !== 'edit' || partOfDrink) return undefined
+    if (brew?.advice && JSON.stringify([values, tasting]) === opened) return brew.advice
+    const checked = validateBrewForm(values)
+    return checked.ok ? withAdvice(checked.value).advice : undefined
+  })()
+
   async function run(action: () => Promise<Brew | void>, messageKey: MessageKey) {
     setActionError(undefined)
     setSaving(true)
@@ -255,7 +277,7 @@ function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBe
       const saved = await action()
       // แสดงหน้าคำแนะนำเฉพาะเมื่อมีคำแนะนำใหม่ (แก้ไขที่ไม่ได้เปลี่ยนคำแนะนำ = กลับรายการเงียบ ๆ)
       const showAdvice =
-        saved && saved.advice && (mode !== 'edit' || JSON.stringify(saved.advice) !== JSON.stringify(brew?.advice))
+        !partOfDrink && saved && saved.advice && (mode !== 'edit' || JSON.stringify(saved.advice) !== JSON.stringify(brew?.advice))
       onDone(messageKey, showAdvice && saved ? saved.id : undefined)
     } catch {
       setActionError('common.errorRetry')
@@ -274,14 +296,15 @@ function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBe
       onStart?.(result.value)
       return
     }
-    const value: BrewInput = { ...result.value, ...tastingToFields(tasting) }
-    value.advice = adviceToStore(value, { bean, grinder: gear.find((g) => g.id === value.grinderId), recipe })
-    if (mode === 'edit' && brew) void run(() => updateBrew(brew.id, value), 'brew.msg.edited')
+    const value: BrewInput = withAdvice(result.value)
+    // ยังไม่ให้คะแนน: แก้วใหม่ตั้งให้เตือน · บันทึกเดิมคงสถานะเดิม (ของเก่าที่ไม่เคยให้คะแนนจึงไม่เริ่มเตือนเอง)
+    value.needsRating = partOfDrink || isRated(value) ? undefined : mode === 'edit' ? brew?.needsRating : true
+    if (mode === 'edit' && brew) void run(() => updateBrew(brew.id, value), toRate ? 'cup.msg.saved' : 'brew.msg.edited')
     else void run(() => addBrew(value), 'brew.msg.saved')
   }
 
   const title = t(
-    mode === 'edit' ? 'brew.form.titleEdit' : mode === 'repeat' ? 'brew.form.titleRepeat' : mode === 'start' ? 'brew.form.titleStart' : 'brew.form.titleNew',
+    mode === 'edit' ? (toRate ? 'brew.form.titleRate' : partOfDrink ? 'brew.form.titleShot' : 'brew.form.titleEdit') : mode === 'repeat' ? 'brew.form.titleRepeat' : mode === 'start' ? 'brew.form.titleStart' : 'brew.form.titleNew',
   )
   const err = (key: keyof BrewFormValues) => {
     const k = errors[key]
@@ -310,27 +333,8 @@ function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBe
       ? [<option key={selectedId} value={selectedId}>{t('common.deletedGearOption')}</option>, ...list.map(opt)]
       : list.map(opt)
 
-  return (
-    <form onSubmit={onSubmit} noValidate className="space-y-4" aria-label={title}>
-      <h2 className="text-xl font-bold">{title}</h2>
-
-      {prefill?.note && (
-        <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-          {prefill.note}
-        </p>
-      )}
-      {mode !== 'edit' && source && (
-        <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-          {t(source === 'recipe' && !isDefaultRecipeId(recipe.id) ? 'brew.source.picked' : SOURCE_KEY[source])}
-          {reference && ` · ${formatDateTime(reference.brewedAt, new Date(), locale)}`}
-        </p>
-      )}
-      {mode === 'repeat' && brew && (
-        <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300">
-          {t('brew.form.copiedFrom', { when: formatDateTime(brew.brewedAt, new Date(), locale) })}
-        </p>
-      )}
-
+  const settingsFields = (
+    <>
       <div className="grid grid-cols-2 gap-3">
         <SelectField label={t('common.method')} required value={values.method} onChange={(e) => onMethod(e.target.value as Method)}>
           {METHODS.map((m) => <option key={m} value={m}>{METHOD_LABEL[m]}</option>)}
@@ -463,7 +467,7 @@ function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBe
           error={err('totalTimeSec')} onChange={(v) => set('totalTimeSec', v)} />
       )}
 
-      {mode !== 'start' && <TastingFields value={tasting} onChange={setTasting} />}
+      {mode !== 'start' && mode !== 'edit' && <TastingFields value={tasting} onChange={setTasting} />}
 
       {mode !== 'start' && (
         <details className="rounded-2xl border border-stone-200 p-3 dark:border-stone-700">
@@ -486,6 +490,50 @@ function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBe
           </div>
         </details>
       )}
+    </>
+  )
+
+  return (
+    <form onSubmit={onSubmit} noValidate className="space-y-4" aria-label={title}>
+      <h2 className="text-xl font-bold">{title}</h2>
+
+      {prefill?.note && (
+        <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+          {prefill.note}
+        </p>
+      )}
+      {mode !== 'edit' && source && (
+        <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+          {t(source === 'recipe' && !isDefaultRecipeId(recipe.id) ? 'brew.source.picked' : SOURCE_KEY[source])}
+          {reference && ` · ${formatDateTime(reference.brewedAt, new Date(), locale)}`}
+        </p>
+      )}
+      {mode === 'edit' && !partOfDrink && brew && (
+        <>
+          <p className="-mt-2 text-sm text-stone-600 dark:text-stone-400">
+            {METHOD_LABEL[brew.method]} · {bean?.name ?? t('common.deletedBean')} · {formatDateTime(brew.brewedAt, new Date(), locale)}
+          </p>
+          {lead}
+          <div aria-live="polite">
+            {shownAdvice ? <AdviceCard advice={shownAdvice} method={values.method} /> : (
+              <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300">{t('advice.none')}</p>
+            )}
+          </div>
+          <TastingFields value={tasting} onChange={setTasting} />
+        </>
+      )}
+      {mode === 'repeat' && brew && (
+        <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-700 dark:bg-stone-800 dark:text-stone-300">
+          {t('brew.form.copiedFrom', { when: formatDateTime(brew.brewedAt, new Date(), locale) })}
+        </p>
+      )}
+
+      {mode === 'edit' && !partOfDrink ? (
+        <details className="group rounded-2xl border border-stone-200 p-3 dark:border-stone-700" open={!toRate || Object.values(errors).some(Boolean)}>
+          <Summary>{t('brew.form.settings')}</Summary>
+          <div className="mt-2 space-y-4">{settingsFields}</div>
+        </details>
+      ) : settingsFields}
 
       {lowStock && bean && (
         <p role="status" className="rounded-xl bg-orange-50 p-3 text-sm font-medium text-orange-900 dark:bg-orange-950/40 dark:text-orange-200">
@@ -501,7 +549,11 @@ function BrewFormInner({ mode, brew, prefill, initial, onStart, onDone, onGoToBe
         </Button>
       </div>
 
-      {mode === 'edit' && brew && (
+      {mode === 'edit' && brew?.needsRating && !partOfDrink && (
+        <Button className="w-full" disabled={saving} onClick={() => void run(() => updateBrew(brew.id, { needsRating: undefined }), 'rate.skipped')}>{t('rate.skip')}</Button>
+      )}
+
+      {mode === 'edit' && brew && !partOfDrink && (
         <div className="border-t border-stone-200 pt-4 dark:border-stone-700">
           {!confirmDelete ? (
             <Button variant="ghost" className="w-full text-red-700 dark:text-red-400" disabled={saving} onClick={() => setConfirmDelete(true)}>

@@ -1,17 +1,20 @@
-import { useEffect, useState } from 'react'
-import { getBean, getRecipe, useLive, type BrewInput } from '../../db'
-import { getDefaultRecipe, recipeTimeRange } from '../../domain/recipes'
+import { useCallback, useEffect, useState } from 'react'
+import { addBrew, deleteBrew, getBean, getBrew, getRecipe, listGear, listRecipes, useLive, type BrewInput } from '../../db'
+import { adviceToStore } from '../../domain/dialIn'
+import { newId } from '../../domain/id'
+import { getDefaultRecipe, recipeTimeRange, resolveRecipe } from '../../domain/recipes'
 import { reopenTimer } from '../../domain/timer'
 import type { MessageKey } from '../../i18n'
 import { useT } from '../../i18n/I18nProvider'
-import { formatDuration } from '../format'
 import { BrewForm, type BrewFormPrefill } from '../brew/BrewForm'
-import { BrewResult } from '../brew/BrewResult'
-import type { BrewRequest } from '../brew/brewRequest'
+import { CupView, type CupRef } from '../brew/CupView'
+import { RatePrompt } from '../brew/RatePrompt'
+import { validateBrewForm } from '../brew/brewForm'
+import type { BrewRequest, PlannedDrink } from '../brew/brewRequest'
 import { BrewingScreen } from './BrewingScreen'
 import { FinishedScreen } from './FinishedScreen'
 import {
-  clearSession, loadSession, newSession, saveSession, sessionDurationSec, sessionToSaveValues, sessionToSetupValues,
+  clearSession, loadSession, newSession, saveSession, sessionToSaveValues, sessionToSetupValues,
   type AssistantSession,
 } from './session'
 
@@ -25,6 +28,8 @@ interface Props {
   /** เปิดคู่มือให้ช่วยเลือกวิธีสำหรับถุงที่เลือกอยู่ */
   onAskGuide?: (beanId?: string) => void
   onAskMenu?: (beanId?: string) => void
+  /** ดูทุกแก้วที่ยังไม่ได้ให้คะแนนในแท็บบันทึก */
+  onSeeUnrated?: () => void
 }
 
 interface Notice {
@@ -34,21 +39,33 @@ interface Notice {
 
 const noop = () => undefined
 
+/** บันทึกการชงที่เพิ่งเสร็จ พร้อมตั้งให้เตือนว่ายังไม่ได้ให้คะแนน */
+async function storeBrew(session: AssistantSession, id: string): Promise<void> {
+  const checked = validateBrewForm(sessionToSaveValues(session, Date.now()))
+  if (!checked.ok) throw new Error('invalid brew')
+  const input = checked.value
+  const [bean, gear, recipes] = await Promise.all([getBean(input.beanId), listGear(), listRecipes()])
+  const advice = adviceToStore(input, { bean, grinder: gear.find((g) => g.id === input.grinderId), recipe: resolveRecipe(recipes, input.method, input.recipeId) })
+  await addBrew({ ...input, advice, needsRating: true }, id)
+}
+
 /**
- * แท็บ "ชง": เตรียมชง → พร้อมชง (ดูขั้นตอน) → จับเวลา + ขั้นตอน → สรุป → บันทึกการชง
+ * แท็บ "ชง": เตรียมชง → พร้อมชง (ดูขั้นตอน) → จับเวลา + ขั้นตอน → ชงเสร็จ เก็บให้เอง → ให้คะแนน หรือทำเมนูต่อ
  *
  * ตัวเซสชันเก็บใน localStorage ทุกครั้งที่เปลี่ยน → ปิด/เปิดแอปกลางคันแล้วกลับมาชงต่อได้
- * ฟอร์มบันทึกหลังชงมีส่วนชิม & ให้คะแนน แล้วต่อด้วยหน้าคำแนะนำ "ครั้งหน้าลอง …" (ขั้น 6)
+ * ชงเสร็จแล้วบันทึกและหักเมล็ดทันที (ครั้งเดียว ด้วยรหัสที่จองไว้ในเซสชัน) ที่เหลือคือให้คะแนนแก้วที่ดื่มจริง 1 รอบ (ขั้น 17)
  */
-export default function AssistantPage({ active = true, onGoToBeans, request, onAskGuide, onAskMenu }: Props) {
+export default function AssistantPage({ active = true, onGoToBeans, request, onAskGuide, onAskMenu, onSeeUnrated }: Props) {
   const t = useT()
   const [session, setSession] = useState<AssistantSession | undefined>(loadSession)
-  const [saving, setSaving] = useState(false)
+  const [storeFailed, setStoreFailed] = useState(false)
   const [notice, setNotice] = useState<Notice>()
   /** ค่าตั้งที่กรอกไว้ตอนย้อนกลับจากหน้าพร้อมชงมาแก้ไข */
   const [setupPrefill, setSetupPrefill] = useState<BrewFormPrefill>()
-  /** บันทึกแล้วมีคำแนะนำ → แสดงหน้า "ครั้งหน้าลอง …" (เซสชันถูกล้างไปแล้วตั้งแต่ตอนบันทึก) */
-  const [result, setResult] = useState<{ brewId: string; messageKey: MessageKey }>()
+  /** แก้วที่กำลังให้คะแนนหรือกำลังทำต่อ (เซสชันถูกล้างไปแล้ว) */
+  const [cup, setCup] = useState<CupRef>()
+  /** มาจากหน้าเมนู: ชงเสร็จแล้วกลับไปทำแก้วนี้ต่อ */
+  const [forDrink, setForDrink] = useState<PlannedDrink>()
 
   /** สูตรที่เลือกมาจากคู่มือ ใช้ตั้งต้นฟอร์มเตรียมชง (นับ `id` เพื่อเปิดฟอร์มใหม่ทุกครั้งที่กด) */
   const [picked, setPicked] = useState<{ id: number; request: BrewRequest }>()
@@ -60,7 +77,8 @@ export default function AssistantPage({ active = true, onGoToBeans, request, onA
     else {
       setPicked((p) => ({ id: (p?.id ?? 0) + 1, request }))
       setSetupPrefill(undefined)
-      setResult(undefined)
+      setCup(undefined)
+      setForDrink(request.forDrink)
     }
   }
 
@@ -87,7 +105,6 @@ export default function AssistantPage({ active = true, onGoToBeans, request, onA
   useEffect(() => {
     if (session && bean === null) {
       commit(undefined)
-      setSaving(false)
       setNotice({ messageKey: 'assistant.beanDeleted', tone: 'warn' })
     }
   }, [session, bean])
@@ -114,31 +131,70 @@ export default function AssistantPage({ active = true, onGoToBeans, request, onA
           tempC: input.tempC,
         },
         { ...recipe, timeRangeSec: recipeTimeRange(recipe) },
+        forDrink,
       ),
     )
+    setForDrink(undefined)
   }
+
+  const finished = session?.timer.status === 'finished'
+  const pendingStore = finished && !session.stored ? session : undefined
+  // ชงเสร็จ → เก็บลงบันทึกทันที: จองรหัสลงเซสชันก่อน แล้วค่อยบันทึก (บันทึกซ้ำด้วยรหัสเดิมไม่มีผล)
+  useEffect(() => {
+    if (!pendingStore || storeFailed) return
+    if (!pendingStore.brewId) {
+      commit({ ...pendingStore, brewId: newId() })
+      return
+    }
+    let current = true
+    storeBrew(pendingStore, pendingStore.brewId).then(
+      () => current && commit({ ...pendingStore, stored: true }),
+      () => current && setStoreFailed(true),
+    )
+    return () => { current = false }
+  }, [pendingStore, storeFailed])
+
+  const storedId = finished && session.stored ? session.brewId : undefined
+  const storedResult = useLive(async () => (storedId ? { id: storedId, brew: (await getBrew(storedId)) ?? null } : undefined), [storedId])
+  const storedBrew = storedResult && storedResult.id === storedId ? storedResult.brew : undefined
+  // ถูกลบ ให้คะแนน หรือเอาไปทำเมนูจากแท็บบันทึกไปแล้ว → ไม่มีอะไรค้างที่หน้านี้
+  useEffect(() => {
+    if (storedBrew === null || (storedBrew && !storedBrew.needsRating)) commit(undefined)
+  }, [storedBrew])
 
   function editSetup() {
     if (!session) return
     setSetupPrefill({ values: sessionToSetupValues(session) })
+    setForDrink(session.forDrink)
     commit(undefined)
   }
 
-  function saved(messageKey?: MessageKey, adviceBrewId?: string) {
-    setSaving(false)
-    if (!messageKey) return // กดยกเลิกในฟอร์ม → กลับไปหน้าสรุป ผลการชงยังอยู่
-    // ล้างเซสชันทันทีที่บันทึกสำเร็จ — ปิดแอปที่หน้าคำแนะนำแล้วกลับมาต้องไม่เห็นหน้าสรุปให้บันทึกซ้ำ
+  /** เปิดแก้วต่อจากหน้าชงเสร็จ — ล้างเซสชันก่อน ปิดแอปแล้วกลับมาต้องไม่เห็นหน้าชงเสร็จของแก้วที่ไปต่อแล้ว */
+  function openCup(next: CupRef | undefined | '') {
+    if (!next) return
     commit(undefined)
-    if (adviceBrewId) setResult({ brewId: adviceBrewId, messageKey })
-    else setNotice({ messageKey, tone: 'ok' })
+    setNotice(undefined)
+    setCup(next)
+    window.scrollTo?.(0, 0)
   }
 
-  function closeResult() {
-    if (result) setNotice({ messageKey: result.messageKey, tone: 'ok' })
-    setResult(undefined)
+  /** กลับไปจับเวลาต่อ หรือทิ้งผล → ลบบันทึกที่เก็บให้ไว้และคืนเมล็ดก่อน */
+  async function unstore(then: () => void) {
+    try {
+      if (session?.brewId) await deleteBrew(session.brewId)
+      setStoreFailed(false)
+      then()
+    } catch {
+      setNotice({ messageKey: 'common.errorRetry', tone: 'warn' })
+    }
   }
 
-  const finished = session?.timer.status === 'finished'
+  const closeCup = useCallback((messageKey?: MessageKey) => {
+    setCup(undefined)
+    if (messageKey) setNotice({ messageKey, tone: 'ok' })
+    window.scrollTo?.(0, 0)
+  }, [])
+
   // กำลังจับเวลาอยู่ต้องคงอยู่เบื้องหลังเสมอ (เสียงเตือน + กันจอดับ) แม้ผู้ใช้สลับไปแท็บอื่น
   const timing = session !== undefined && !finished
   if (!active && !timing) return null
@@ -159,8 +215,9 @@ export default function AssistantPage({ active = true, onGoToBeans, request, onA
       )}
 
       {/* key แยกฟอร์มเตรียมชงกับฟอร์มบันทึก — เป็นคอมโพเนนต์เดียวกัน ถ้าไม่แยก React จะใช้ state เดิมต่อ */}
-      {!session && result ? (
-        <BrewResult key="result" brewId={result.brewId} messageKey={result.messageKey} onDone={closeResult} />
+      {!session && !cup && onSeeUnrated && <RatePrompt onRate={setCup} onSeeAll={onSeeUnrated} />}
+      {!session && cup ? (
+        <CupView key={`${cup.kind}-${cup.id}`} cup={cup} onDone={closeCup} onGoToBeans={onGoToBeans} />
       ) : !session ? (
         <BrewForm
           key={`setup-${picked?.id ?? 0}`}
@@ -173,24 +230,21 @@ export default function AssistantPage({ active = true, onGoToBeans, request, onA
           onAskGuide={onAskGuide}
           onAskMenu={onAskMenu}
         />
-      ) : finished && saving ? (
-        <BrewForm
-          key="save"
-          mode="new"
-          prefill={{
-            values: sessionToSaveValues(session, Date.now()),
-            note: t('assistant.prefillNote', { time: formatDuration(sessionDurationSec(session, Date.now())) }),
-          }}
-          onDone={saved}
-          onGoToBeans={onGoToBeans}
-        />
       ) : finished ? (
         <FinishedScreen
           session={session}
           bean={bean}
-          onSave={() => setSaving(true)}
-          onReopen={() => commit({ ...session, timer: reopenTimer(session.timer) })}
-          onDiscard={() => commit(undefined)}
+          brew={storedBrew ?? undefined}
+          storeFailed={storeFailed}
+          onRetryStore={() => setStoreFailed(false)}
+          onRate={() => openCup(storedId && { kind: 'brew', id: storedId, rate: true })}
+          onDrink={(id) => openCup({ kind: 'drink', id, making: true })}
+          onLater={() => { commit(undefined); setNotice({ messageKey: 'assistant.savedLater', tone: 'ok' }) }}
+          onReopen={() => void unstore(() => {
+            const { brewId: _, stored: __, ...rest } = session
+            commit({ ...rest, timer: reopenTimer(session.timer) })
+          })}
+          onDiscard={() => void unstore(() => commit(undefined))}
         />
       ) : (
         <BrewingScreen

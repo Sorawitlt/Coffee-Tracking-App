@@ -99,13 +99,15 @@ it('หยิบทางเลือกสำรองมาใช้แทน�
   await screen.findByText(th['v.saved'])
   expect((await listDrinks())[0]).toMatchObject({ advice: { kind: 'moreShot' }, next: { shots: 2 } })
 
-  await press(/^ลบ แก้ว/)
+  // เปิดแก้วนั้นในแท็บบันทึก แล้วลบได้หลังยืนยัน
+  await press(/^เปิดแก้ว/)
+  await screen.findByRole('button', { name: th['h.deleteCup'] })
+  await press(th['h.deleteCup'])
   await press(th['h.no'])
   expect(await db.drinks.count()).toBe(1)
-  await press(/^ลบ แก้ว/)
+  await press(th['h.deleteCup'])
   await press(th['h.yes'])
   await waitFor(async () => expect(await db.drinks.count()).toBe(0))
-  await waitFor(() => expect(screen.queryByRole('heading', { name: th['h.title'] })).not.toBeInTheDocument())
 })
 
 it('ใช้ช็อตล่าสุดของถุง และส่งไปแท็บชงพร้อมค่าเดิม', async () => {

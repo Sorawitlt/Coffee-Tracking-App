@@ -1,11 +1,16 @@
 import {
-  DRINK_SOURCES as S, SYRUP_PER_SUGAR, getDrink, planDrink,
-  type DrinkAdviceKind, type DrinkPlan, type DrinkSettings, type DrinkSpec, type DrinkTaste, type PartId,
+  BASE_METHOD, DRINK_SOURCES as S, SYRUP_PER_SUGAR, adviseDrink, baseFromBrew, coffeeContext, getDrink, planDrink,
+  type DrinkAdviceKind, type DrinkLog, type DrinkPlan, type DrinkSettings, type DrinkSpec, type DrinkTaste, type PartId,
 } from '../../domain/drinks'
 import type { RecipeSource } from '../../domain/recipeSources'
-import type { MessageParams } from '../../i18n'
+import type { Brew, Gear, Recipe } from '../../domain/types'
+import type { MessageParams, TFunction } from '../../i18n'
+import { describeAdvice } from '../brew/adviceText'
 import { formatDuration, formatGrams } from '../format'
 import type { DrinkT } from './useDrinkT'
+
+/** ส่วนที่บอกในบรรทัดสรุปของแก้ว */
+export const SUMMARY_PARTS: readonly PartId[] = ['shot', 'concentrate', 'coffee', 'matcha', 'leaf', 'hotWater', 'water', 'milk', 'ice']
 
 /** ชื่อส่วนผสม — น้ำที่เติมเป็น "น้ำเย็น" เฉพาะเมื่อมาจากตู้เย็น */
 export const partName = (part: PartId, s: Pick<DrinkSettings, 'chilled'>, dt: DrinkT): string =>
@@ -79,4 +84,25 @@ export function adviceSource(kind: DrinkAdviceKind, drinkId: DrinkSpec['id']): R
     case 'longerSteep': return S.meiLeaf
     default: return undefined
   }
+}
+
+/**
+ * คำแนะนำของแก้วที่บันทึกไว้ในบรรทัดเดียว เช่น "ลดนม (นมสด 130 g → 110 g)" — ไม่มี = ไม่ต้องปรับ
+ * คำแนะนำฝั่งกาแฟคิดจากช็อตของแก้วนั้น กฎเดียวกับตอนเปิดดู จึงตรงกันเสมอ
+ */
+export function adviceLine(log: DrinkLog, brew: Brew | undefined, data: { brews: readonly Brew[]; gear: readonly Gear[]; recipes?: readonly Recipe[] }, t: TFunction, dt: DrinkT): string | undefined {
+  const { advice, taste } = log
+  if (!advice || !taste || advice.kind === 'keep' || advice.kind === 'limit') return undefined
+  const spec = getDrink(log.drink)
+  const method = BASE_METHOD[spec.base]
+  if (advice.kind === 'fixCoffee' && method) {
+    const { context } = coffeeContext(spec, brew, { ...data, beanId: log.beanId, before: log.madeAt })
+    const now = adviseDrink(spec, log.settings, taste, baseFromBrew(brew, taste) ?? log.baseTaste, context)
+    const coffee = [now, ...now.alternatives].find((f) => f.kind === 'fixCoffee')?.coffee
+    const action = coffee && describeAdvice(coffee, method, t).action
+    if (action) return action
+  }
+  const change = log.next && changesBetween(spec, log.settings, log.next, dt)[0]
+  const what = dt(`a.${advice.kind}.do`)
+  return change ? `${what} (${change.label} ${change.from ? `${change.from} → ` : ''}${change.to})` : what
 }
