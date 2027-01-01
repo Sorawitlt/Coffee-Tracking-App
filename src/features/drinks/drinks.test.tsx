@@ -100,6 +100,8 @@ it('หยิบทางเลือกสำรองมาใช้แทน�
   expect((await listDrinks())[0]).toMatchObject({ advice: { kind: 'moreShot' }, next: { shots: 2 } })
 
   // เปิดแก้วนั้นในแท็บบันทึก แล้วลบได้หลังยืนยัน
+  // รายการแก้วที่ผ่านมาอ่านสดจากฐานข้อมูล มาหลังข้อความ "บันทึกแล้ว" เล็กน้อย
+  await screen.findByRole('button', { name: /^เปิดดูแก้ว/ })
   await press(/^เปิดดูแก้ว/)
   await screen.findByRole('button', { name: th['h.deleteCup'] })
   await press(th['h.deleteCup'])
