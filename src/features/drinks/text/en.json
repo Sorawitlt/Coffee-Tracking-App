@@ -196,6 +196,8 @@
   "st.floatShot": "Pull straight into the glass, tilting it up to the spout at first: {dose} g of coffee to {yield} g{times}",
   "st.noStir": "Drink right away, no stirring",
   "st.shotCup": "Pull the shot into the cup: {dose} g of coffee to {yield} g{times}",
+  "st.shotPour": "Pour the {yield} g shot slowly over the milk",
+  "st.shotInCup": "Pour the {yield} g shot into the cup",
   "st.steamMilk": "Froth {milk} g of milk until it grows about {growth}%, stopping at 55 to 65 °C",
   "st.pourMilk": "Pour in the milk",
   "st.sift": "Sift {matcha} g of matcha into a bowl",

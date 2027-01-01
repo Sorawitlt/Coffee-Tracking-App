@@ -215,7 +215,7 @@ export default function AssistantPage({ active = true, onGoToBeans, request, onA
       )}
 
       {/* key แยกฟอร์มเตรียมชงกับฟอร์มบันทึก — เป็นคอมโพเนนต์เดียวกัน ถ้าไม่แยก React จะใช้ state เดิมต่อ */}
-      {!session && !cup && onSeeUnrated && <RatePrompt onRate={setCup} onSeeAll={onSeeUnrated} />}
+      {!session && !cup && onSeeUnrated && <RatePrompt onRate={openCup} onSeeAll={onSeeUnrated} />}
       {!session && cup ? (
         <CupView key={`${cup.kind}-${cup.id}`} cup={cup} onDone={closeCup} onGoToBeans={onGoToBeans} />
       ) : !session ? (

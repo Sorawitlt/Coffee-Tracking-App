@@ -7,7 +7,7 @@ import { SelectField, TextField } from '../../components/fields'
 import { addDrink, deleteCup, detachDrink, updateDrink, type DrinkInput } from '../../db'
 import {
   BASE_METHOD, DRINK_SOURCES_VERIFIED_AT, SUGAR_LIMIT_TSP, SUGAR_PER_TSP,
-  adviseDrink, baseFromBrew, coffeeContext, cupAmounts, getDrink, hasIce, isBatch, isCoffeeDrink, isRated, pickable, planDrink, planSteps, sizesOf,
+  adviseDrink, baseFromBrew, coffeeContext, coffeeReady, cupAmounts, getDrink, hasIce, isBatch, isCoffeeDrink, isRated, pickable, planDrink, planSteps, sizesOf,
   startingPoint, suggestBrew, withShot, withSize, withTea,
   type BaseTaste, type DrinkFix, type DrinkId, type DrinkLog, type DrinkPlan, type DrinkSettings, type DrinkSpec, type DrinkTaste, type PartId,
 } from '../../domain/drinks'
@@ -85,7 +85,7 @@ export function DrinkDetail({ id, beanId: initialBean, beans, brews, gear, recip
   }, [id])
 
   const plan = useMemo(() => planDrink(spec, settings), [spec, settings])
-  const steps = useMemo(() => planSteps(spec, plan, settings), [spec, plan, settings])
+  const steps = useMemo(() => planSteps(spec, plan, settings, coffeeReady(spec, settings, linked)), [spec, plan, settings, linked])
   const params = stepParams(spec, plan, settings, dt)
 
   const { brew, context } = coffeeContext(spec, linked, { brews, beanId, before: log?.madeAt, gear, recipes })

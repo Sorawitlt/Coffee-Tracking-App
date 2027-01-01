@@ -42,7 +42,7 @@ describe('ข้อความของเมนู', () => {
       const list = [base, { ...base, shots: 2 }, ...(spec.tea ? [withTea(base, { iced: true })] : []), ...(spec.tea?.small ? [withTea(base, { style: 'small' })] : [])]
       for (const s of list) {
         const plan = planDrink(spec, s)
-        for (const { key } of planSteps(spec, plan, s)) {
+        for (const { key } of [...planSteps(spec, plan, s), ...planSteps(spec, plan, s, true)]) {
           const text = dt(`st.${key}` as DrinkKey, stepParams(spec, plan, s, dt))
           expect(text, `${spec.id} ${key}`).not.toMatch(/[{}]|undefined|NaN/)
         }

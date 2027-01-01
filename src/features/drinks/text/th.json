@@ -196,6 +196,8 @@
   "st.floatShot": "ให้ช็อตไหลลงแก้วตรง ๆ เอียงแก้วเข้าหาก้านชงช่วงแรก: กาแฟ {dose} g ให้ได้ {yield} g{times}",
   "st.noStir": "ดื่มทันที ไม่ต้องคน",
   "st.shotCup": "ชงช็อตลงแก้ว กาแฟ {dose} g ให้ได้ {yield} g{times}",
+  "st.shotPour": "ค่อย ๆ เทช็อต {yield} g ลงบนนม",
+  "st.shotInCup": "เทช็อต {yield} g ลงแก้ว",
   "st.steamMilk": "ตีฟองนม {milk} g ให้พองราว {growth}% หยุดที่ 55 ถึง 65 °C",
   "st.pourMilk": "เทนมลงแก้ว",
   "st.sift": "ร่อนมัทฉะ {matcha} g ลงชาม",

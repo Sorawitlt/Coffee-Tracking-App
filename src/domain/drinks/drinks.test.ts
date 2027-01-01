@@ -2,7 +2,7 @@ import { getBuiltInRecipe } from '../recipes'
 import type { Brew } from '../types'
 import {
   BASE_TASTES, DRINKS_MENU, DRINK_ADVICE_KINDS, DRINK_FAMILIES, DRINK_IDS, ICE_PACK, STEP_KEYS, SUGAR_PER_TSP, TASTES_OF_DRINK,
-  adviseDrink, asksBase, defaultSettings, getDrink, hasIce, isCoffeeDrink, lastCoffeeBrew, lastDrink, meltedG, planDrink, planSteps,
+  adviseDrink, asksBase, coffeeReady, defaultSettings, getDrink, hasIce, isCoffeeDrink, lastCoffeeBrew, lastDrink, meltedG, planDrink, planSteps,
   sizesOf, startingPoint, tasteOptions, withSize, withTea,
   type Amounts, type DrinkFix, type DrinkId, type DrinkLog, type DrinkSettings, type DrinkSpec, type StepKey,
 } from './index'
@@ -164,13 +164,31 @@ describe('เปลี่ยนตัวเลือก', () => {
 })
 
 describe('planSteps', () => {
+  it('ชงช็อตไว้แล้ว → ไม่บอกให้ชงซ้ำ แต่เลขบนตาชั่งเท่าเดิม · ตั้ง 2 ช็อตแต่มีช็อตเดียว = ยังบอกให้ชง', () => {
+    for (const id of ['icedLatte', 'icedAmericano', 'esYen', 'dirty', 'latte'] as DrinkId[]) {
+      const spec = getDrink(id)
+      const s = settingsOf(id, { shots: 1 })
+      const p = planDrink(spec, s)
+      const keys = (ready: boolean) => planSteps(spec, p, s, ready)
+      const pulls = (x: { key: string }) => ['pullShot', 'floatShot', 'shotCup'].includes(x.key)
+      expect(keys(false).some(pulls), id).toBe(true)
+      expect(keys(true).some(pulls), id).toBe(false)
+      expect(keys(true).at(-1)?.scaleG, id).toBe(keys(false).at(-1)?.scaleG)
+      expect(coffeeReady(spec, s, {})).toBe(true)
+      expect(coffeeReady(spec, { ...s, shots: 2 }, {})).toBe(false)
+      expect(coffeeReady(spec, s, undefined)).toBe(false)
+    }
+  })
+
   it('ใช้ทุกขั้นที่ประกาศไว้ และไม่มีขั้นซ้ำในเมนูเดียว', () => {
     const used = new Set<StepKey>()
     for (const spec of DRINKS_MENU)
       for (const s of everySetting(spec)) {
-        const keys = planSteps(spec, planDrink(spec, s), s).map((x) => x.key)
-        expect(new Set(keys).size).toBe(keys.length)
-        keys.forEach((k) => used.add(k))
+        for (const ready of [false, true]) {
+          const keys = planSteps(spec, planDrink(spec, s), s, ready).map((x) => x.key)
+          expect(new Set(keys).size).toBe(keys.length)
+          keys.forEach((k) => used.add(k))
+        }
       }
     expect([...used].sort()).toEqual([...STEP_KEYS].sort())
   })
