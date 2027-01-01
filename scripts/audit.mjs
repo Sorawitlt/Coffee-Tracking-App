@@ -362,7 +362,7 @@ async function runAxe(browser) {
     await page.getByRole('heading', { name: bothDrink('d.icedLatte.name'), level: 2 }).waitFor()
     await scan('เปิดแก้วเย็นที่บันทึกไว้ มีคำแนะนำ (ไทย)')
     await shot('cup-6-reopen-drink')
-    await nav(1)
+    await click(bothDrink('backLog'))
     await page.getByRole('button', { name: new RegExp(`^(${escape(th['brew.card.edit'])}|${escape(en['brew.card.edit'])}) V60`) }).first().click()
     await page.getByRole('form').waitFor()
     await scan('เปิดบันทึกการชงเดิม มีคำแนะนำ (ไทย)')
